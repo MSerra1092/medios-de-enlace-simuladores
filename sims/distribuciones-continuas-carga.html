@@ -187,7 +187,7 @@ canvas.chart{width:100%;height:160px;display:block;margin-top:4px}
       <summary>Gráficos</summary>
       <span class="lbl">Convergencia: |E| en q₀ según la cantidad de elementos N</span>
       <canvas class="chart" id="ch-n"></canvas>
-      <div class="clegend"><span><i class="ln" style="border-color:var(--field)"></i>Suma con N elementos</span><span><i class="ln" style="border-color:var(--field);border-top-style:dashed"></i>Integral (exacto)</span></div>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--field)"></i>Suma con N elementos</span><span><i class="ln" style="border-color:var(--field);border-top-style:dashed"></i><span id="ref-leg">Integral (fórmula cerrada)</span></span></div>
       <span class="lbl" id="ax-t">Campo sobre el eje</span>
       <canvas class="chart" id="ch-ax"></canvas>
       <div class="clegend" id="ax-leg"></div>
@@ -259,7 +259,7 @@ function fieldFrom(list,px,py){const c=C(),x=(px-c.x)/PXM,y=(c.y-py)/PXM;let ex=
   return[ex,-ey];} // en coordenadas de pantalla (y hacia abajo)
 function potFrom(list,px,py){const c=C(),x=(px-c.x)/PXM,y=(c.y-py)/PXM;let v=0;for(const e of list){const r=Math.max(Math.hypot(x-e.x,y-e.y,e.z),5e-3);v+=K*e.dq/r;}return v;}
 const fieldAt=(x,y)=>fieldFrom(EL,x,y),potAt=(x,y)=>potFrom(EL,x,y);
-// exacto: fórmula cerrada para el segmento; referencia de 1500 elementos para anillo y arco
+// valor de referencia: fórmula cerrada para el segmento (fuera de su recta); en el resto, referencia numérica = suma fina (2000 elementos en el segmento, 1500 en anillo y arco)
 function exactField(px,py){if(S.kind!=='seg')return fieldFrom(REF,px,py);const c=C(),x=(px-c.x)/PXM,y=(c.y-py)/PXM,L=S.size,lam=S.lam*1e-6;
   const ra=Math.hypot(x+L/2,y),rb=Math.hypot(x-L/2,y);if(Math.abs(y)<1e-4)return fieldFrom(REF,px,py);
   const ex=K*lam*(1/rb-1/ra),ey=K*lam/y*((L/2-x)/rb+(L/2+x)/ra);return[ex,-ey];}
@@ -267,6 +267,9 @@ function exactPot(px,py){if(S.kind!=='seg')return potFrom(REF,px,py);const c=C()
   const num=L/2-x+rb,den=-L/2-x+ra;if(num<=0||den<=0)return potFrom(REF,px,py);return K*lam*Math.log(num/den);}
 const HG=2;function gradAt(x,y){const h=HG/PXM;return[(potAt(x+HG,y)-potAt(x-HG,y))/(2*h),(potAt(x,y-HG)-potAt(x,y+HG))/(2*h)];}
 // zonas: 0 = como línea infinita (cerca, solo segmento), 1 = transición, 2 = como carga puntual (lejos)
+function refName(px,py,pot){const c=C(),x=(px-c.x)/PXM,y=(c.y-py)/PXM,L=S.size;let an=false;if(S.kind==='seg'){if(pot){const ra=Math.hypot(x+L/2,y),rb=Math.hypot(x-L/2,y);an=(L/2-x+rb)>0&&(-L/2-x+ra)>0;}else an=Math.abs(y)>=1e-4;}
+  return an?{short:'Integral',long:'la integral (fórmula cerrada)'}:{short:'Referencia numérica',long:'la referencia numérica (suma de '+REF.length+' elementos)'};}
+function nearCharge(px,py){const c=C(),x=(px-c.x)/PXM,y=(c.y-py)/PXM;let d=1e9;for(const e of REF)d=Math.min(d,Math.hypot(x-e.x,y-e.y,e.z));return d<5e-3;}
 function region(px,py){const E=exactField(px,py),m=Math.hypot(E[0],E[1])||1e-30,c=C(),x=(px-c.x)/PXM,y=(c.y-py)/PXM,Q=totalQ();
   const r=Math.hypot(x,y),ep=K*Q/(r*r);if(Math.hypot(E[0]-ep*x/r,E[1]+ep*y/r)/m<S.tol)return 2;
   if(S.kind==='seg'&&Math.abs(x)<S.size/2){const ei=2*K*S.lam*1e-6/Math.abs(y);if(Math.hypot(E[0],E[1]+Math.sign(y)*ei)/m<S.tol)return 0;}
@@ -359,24 +362,24 @@ function draw(){if(!W)return;tokens();TAGS=[];EL=elements(S.n);REF=elements(S.ki
 
 // ---------- lecturas ----------
 function sumBox(){const b=$('sum-box');b.hidden=!S.show.box;if(b.hidden||!LAST)return;const{Em,Ex}=LAST;
-  b.innerHTML=`Suma con N = ${S.n}: |E| = <b>${sci(Em)}</b> N/C<br>Integral: |E| = ${sci(Ex)} N/C · error ${n2(Math.abs(Em-Ex)/(Ex||1)*100,1)} %`;}
+  const rn=refName(S.test.x,S.test.y);b.innerHTML=`Suma con N = ${S.n}: |E| = <b>${sci(Em)}</b> N/C<br>${rn.short}: |E| = ${sci(Ex)} N/C · diferencia ${n2(Math.abs(Em-Ex)/(Ex||1)*100,1)} %`;}
 function readouts(){if(!LAST)return;const{Em,Ex}=LAST,t=S.test,c=C(),x=(t.x-c.x)/PXM,y=(c.y-t.y)/PXM,lam=S.lam*1e-6,Q=totalQ(),L=S.size,r=Math.hypot(x,y),reg=region(t.x,t.y);
   const name=S.kind==='seg'?'segmento':S.kind==='ring'?'anillo':'arco',dl=S.kind==='seg'?L/S.n:S.kind==='ring'?2*Math.PI*L/S.n:Math.PI*L/S.n;
-  let exact='';
+  let exact='';const rn=refName(t.x,t.y),near=nearCharge(t.x,t.y);if($('ref-leg'))$('ref-leg').textContent=rn.short==='Integral'?'Integral (fórmula cerrada)':'Referencia numérica ('+REF.length+' elementos)';
   if(S.kind==='seg'){const ra=Math.hypot(x+L/2,y),rb=Math.hypot(x-L/2,y);
-    exact=`<div class="eq"><div class="f">Integral exacta del segmento:<br>Eₓ = kλ·(1/r_b − 1/r_a) · E_y = (kλ/y)·[(L/2−x)/r_b + (L/2+x)/r_a]<br>con r_a = ${cm(ra)}, r_b = ${cm(rb)} → |E| = <b>${sci(Ex)} N/C</b></div></div>
+    exact=`<div class="eq"><div class="f">Integral exacta del segmento:<br>Eₓ = kλ·(1/r_b − 1/r_a) · E_y = (kλ/y)·[(L/2−x)/r_b + (L/2+x)/r_a]<br>con r_a = ${cm(ra)}, r_b = ${cm(rb)} → |E| = <b>${sci(Ex)} N/C</b>${Math.abs(y)<1e-4?'<br>(q₀ está sobre la recta del segmento: con y = 0 la fórmula de E_y no se puede evaluar; el valor sale de la referencia numérica, una suma de '+REF.length+' elementos)':''}</div></div>
     <div class="eq a"><div class="f">Línea infinita: E ≈ 2kλ/d = 2·8,99×10⁹·${n2(Math.abs(S.lam))}×10⁻⁶ / ${n2(Math.abs(y),3)} = <b>${sci(2*K*Math.abs(lam)/Math.abs(y||1e-9))} N/C</b></div></div>`;}
-  else if(S.kind==='ring'){exact=`<div class="eq"><div class="f">Sobre el eje (exacto): E = k·Q·x / (x² + R²)^{3/2}<br>= 8,99×10⁹ · ${sci(Q)} · ${n2(x,3)} / (${n2(x,3)}² + ${n2(L,3)}²)^{3/2} = <b>${sci(Math.abs(K*Q*x/((x*x+L*L)**1.5)))} N/C</b>${Math.abs(y)>.005?'<br>(q₀ está fuera del eje: el valor exacto de abajo viene de 1500 elementos)':''}</div></div>`;}
-  else{const yc=L*.35,dc=Math.hypot(x,y-yc);exact=`<div class="eq"><div class="f">En el centro del arco: E = 2kλ/R = <b>${sci(2*K*Math.abs(lam)/L)} N/C</b> · V = kQ/R = <b>${fmtV(K*Q/L)}</b><br>q₀ está a ${cm(dc)} del centro. Exacto en q₀ (1500 elementos): |E| = ${sci(Ex)} N/C</div></div>`;}
+  else if(S.kind==='ring'){exact=`<div class="eq"><div class="f">Sobre el eje (exacto): E = k·Q·x / (x² + R²)^{3/2}<br>= 8,99×10⁹ · ${sci(Q)} · ${n2(x,3)} / (${n2(x,3)}² + ${n2(L,3)}²)^{3/2} = <b>${sci(Math.abs(K*Q*x/((x*x+L*L)**1.5)))} N/C</b>${Math.abs(y)>.005?'<br>(q₀ está fuera del eje: esta fórmula no aplica allí. La comparación usa la referencia numérica, una suma de '+REF.length+' elementos: |E| = '+sci(Ex)+' N/C)':''}</div></div>`;}
+  else{const yc=L*.35,dc=Math.hypot(x,y-yc);exact=`<div class="eq"><div class="f">En el centro del arco: E = 2kλ/R = <b>${sci(2*K*Math.abs(lam)/L)} N/C</b> · V = kQ/R = <b>${fmtV(K*Q/L)}</b><br>q₀ está a ${cm(dc)} del centro${dc<.003?'':': fuera del centro estas fórmulas no aplican'}. Referencia numérica en q₀ (suma de ${REF.length} elementos): |E| = ${sci(Ex)} N/C</div></div>`;}
   $('r-sum').innerHTML=`<h3>Del ${name} a N = ${S.n} elementos</h3>
   <div class="f">Carga total: Q = λ·${S.kind==='seg'?'L':S.kind==='ring'?'2πR':'πR'} = <b>${sci(Q)} C</b><br>Cada elemento: dl = ${cm(dl)} · dq = λ·dl = ${sci(lam*dl)} C</div>
-  <div class="eq" style="border-color:var(--field)"><div class="f">Suma: E ≈ Σ k·dqᵢ·r̂ᵢ / rᵢ² = <b>${sci(Em)} N/C</b><br>Diferencia con la integral: <b>${n2(Math.abs(Em-Ex)/(Ex||1)*100,1)} %</b></div></div>
-  ${exact}
+  <div class="eq" style="border-color:var(--field)"><div class="f">Suma: E ≈ Σ k·dqᵢ·r̂ᵢ / rᵢ² = <b>${sci(Em)} N/C</b><br>Diferencia con ${rn.long}: <b>${n2(Math.abs(Em-Ex)/(Ex||1)*100,1)} %</b></div></div>
+  ${exact}${near?'<div class="f" style="color:var(--warn,#b4471f)">q₀ está a menos de 5 mm de la carga: la suma limita r ≥ 5 mm y la referencia numérica deja de ser confiable.</div>':''}
   <div class="eq c"><div class="f">Carga puntual: E ≈ kQ/r² = 8,99×10⁹·${sci(Math.abs(Q))} / ${n2(r,3)}² = <b>${sci(K*Math.abs(Q)/(r*r))} N/C</b></div></div>
   <div class="f">Zona de q₀: <b style="color:var(--r${'abc'[reg]})">${[S.kind==='seg'?'como línea infinita':'—','transición','como carga puntual'][reg]}</b></div>`;
   const te=$('r-test');te.hidden=!S.show.test;if(!te.hidden){const V=potAt(t.x,t.y),Vx=exactPot(t.x,t.y);let g='';
     if(S.show.grad){const[gx,gy]=gradAt(t.x,t.y);g=`<div class="f" style="color:var(--grad)">∂V/∂x ≈ [V(x+h) − V(x−h)] / 2h = <b>${sci(gx)} V/m</b> · ∂V/∂y ≈ <b>${sci(gy)} V/m</b><br>Comparación: −Eₓ = ${sci(-LAST.ex)} · −E_y = ${sci(LAST.ey)}</div>`;}
-    te.innerHTML=`<h3>En la carga de prueba q₀</h3><div class="f">x = ${cm(x)} · y = ${cm(y)}<br><span style="color:var(--force)">F = q₀·E = ${S.q0s>0?'+':'−'}1 nC · E = <b>${sci(Em*Q0)} N</b>${S.q0s<0?' (q₀ negativa: F apunta contra E)':''}</span><br><span style="color:var(--pot)">V ≈ Σ k·dqᵢ/rᵢ = <b>${fmtV(V)}</b> · integral: ${fmtV(Vx)}</span></div>${g}`;}
+    te.innerHTML=`<h3>En la carga de prueba q₀</h3><div class="f">x = ${cm(x)} · y = ${cm(y)}<br><span style="color:var(--force)">F = q₀·E = ${S.q0s>0?'+':'−'}1 nC · E = <b>${sci(Em*Q0)} N</b>${S.q0s<0?' (q₀ negativa: F apunta contra E)':''}</span><br><span style="color:var(--pot)">V ≈ Σ k·dqᵢ/rᵢ = <b>${fmtV(V)}</b> · ${refName(t.x,t.y,true).short.toLowerCase()}: ${fmtV(Vx)}</span></div>${g}`;}
   $('lam-v').textContent=(S.lam>0?'+':'−')+n2(Math.abs(S.lam))+' μC/m';$('size-l').textContent=S.kind==='seg'?'Largo L':'Radio R';$('size-v').textContent=cm(S.size);
   $('n-v').textContent=S.n;$('tol-v').textContent=Math.round(S.tol*100)+' %';document.querySelectorAll('[data-kind]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kind===S.kind));
   $('hint').textContent=S.kind==='ring'?'El anillo se ve de canto: su eje es la recta horizontal. Arrastrá q₀.':'Arrastrá la carga de prueba q₀ por el plano.';}
@@ -409,7 +412,7 @@ function chartAx(){const C2=prep($('ch-ax'));if(!C2)return;const{g,w,h}=C2,c=C()
   g.fillStyle=T.muted;g.textAlign='right';g.fillText(sci(hi/1.15,2),Lm-4,Y(hi/1.15)+4);g.fillText('0',Lm-4,Tp+ph);g.textAlign='center';[0,.1,.2,.3,.4,.5,.6].filter(d=>d>=d0-1e-9).forEach(d=>g.fillText(Math.round(d*100),X(Math.max(d,d0)),h-8));
   g.textAlign='right';g.fillText('distancia (cm)',Lm+pw,Tp+ph-6);g.textAlign='left';g.fillText('|E| (N/C)',Lm+4,Tp+10);
   $('ax-t').textContent=S.kind==='seg'?'|E| sobre la mediatriz del segmento':S.kind==='ring'?'|E| sobre el eje del anillo':'|E| sobre el eje de simetría del arco, desde el centro';
-  $('ax-leg').innerHTML=`<span><i class="ln" style="border-color:var(--field)"></i>Exacto</span>${S.kind==='seg'?'<span><i class="ln" style="border-color:var(--ra);border-top-style:dashed"></i>Línea infinita</span>':''}<span><i class="ln" style="border-color:var(--rc);border-top-style:dotted"></i>Carga puntual</span>`;}
+  $('ax-leg').innerHTML=`<span><i class="ln" style="border-color:var(--field)"></i>${S.kind==='seg'?'Integral (fórmula cerrada)':'Referencia numérica ('+REF.length+' elementos)'}</span>${S.kind==='seg'?'<span><i class="ln" style="border-color:var(--ra);border-top-style:dashed"></i>Línea infinita</span>':''}<span><i class="ln" style="border-color:var(--rc);border-top-style:dotted"></i>Carga puntual</span>`;}
 function chartV(){const on=S.show.pot&&S.show.test;$('vchart-wrap').hidden=!on;if(!on)return;const C2=prep($('ch-v'));if(!C2)return;const{g,w,h}=C2,t=S.test;
   const[ex,ey]=fieldAt(t.x,t.y),Em=Math.hypot(ex,ey)||1,ux=ex/Em,uy=ey/Em,x0=-.2,x1=.2,N=160,xs=[],vs=[];for(let i=0;i<=N;i++){const s=x0+(x1-x0)*i/N;xs.push(s);vs.push(potAt(t.x+ux*s*PXM,t.y+uy*s*PXM));}
   const V0=potAt(t.x,t.y),srt=[...vs].sort((a,b)=>a-b);let lo=Math.min(srt[2],V0),hi=Math.max(srt[N-2],V0);if(hi-lo<1e-9){hi+=1;lo-=1;}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
