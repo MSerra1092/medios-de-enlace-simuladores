@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ley de Gauss y Flujo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: lienzo con hilos cargados y superficie gaussiana a la izquierda; panel con controles primero y lecturas después.
+   Colores fijos por magnitud: E gris pizarra, flujo saliente naranja, flujo entrante violeta, carga encerrada verde, D dorado. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5b6876; --line:#d3dae1; --card:#f3f6f8; --canvas:#f8fafb;
+  --pos:#d23c3c; --neg:#2f6fd0; --vec:#33414f; --flines:#6b7a89; --out:#e07a10; --in:#4f46e5; --enc:#0f8a6c; --dfield:#a87c00;
+  --pot:#b0457a; --grad:#5f8f00; --dv:#8b5a2b; --metal:#d5dce3; --metal-edge:#8a96a3; --surf:#17202a; --accent:#0f7a6c; --test:#d08a00; --force:#7b3fbf;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e; --canvas:#0a0f14;
+  --pos:#ff6b6b; --neg:#6ea8ff; --vec:#c9d3dc; --flines:#8796a5; --out:#ffa94d; --in:#a5b4fc; --enc:#4fd1bd; --dfield:#f2c94c;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --metal:#2a3440; --metal-edge:#6b7887; --surf:#e3e9ef; --accent:#4fd1bd; --test:#ffc14d; --force:#c39bff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e; --canvas:#0a0f14;
+  --pos:#ff6b6b; --neg:#6ea8ff; --vec:#c9d3dc; --flines:#8796a5; --out:#ffa94d; --in:#a5b4fc; --enc:#4fd1bd; --dfield:#f2c94c;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --metal:#2a3440; --metal-edge:#6b7887; --surf:#e3e9ef; --accent:#4fd1bd; --test:#ffc14d; --force:#c39bff; color-scheme:dark}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;box-sizing:border-box}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;height:100%;min-height:580px}
+.app.collapsed{grid-template-columns:minmax(0,1fr)}
+.app.collapsed aside{display:none}
+@media (max-width:820px){.app{grid-template-columns:1fr;height:auto}.stage{height:64vh;min-height:380px}}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.stage.drawing{cursor:crosshair}
+.hint{position:absolute;left:12px;top:10px;font-size:12px;color:var(--muted);pointer-events:none;max-width:62%}
+.show-panel{position:absolute;right:10px;top:10px;font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;z-index:2}
+.banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--fg);color:var(--panel);font-size:13px;padding:6px 12px;border-radius:14px;pointer-events:none}
+.gauss-box{position:absolute;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-family:var(--mono);font-size:12.5px;line-height:1.6;pointer-events:none;font-variant-numeric:tabular-nums}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-width:0}
+.head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.45;margin:4px 0 0}
+.icon-btn{font:inherit;font-size:16px;line-height:1;width:32px;height:32px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:15px;letter-spacing:0}
+details[open]>summary::after{content:"−"}
+details[open]>summary{margin-bottom:12px}
+summary:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px;display:block}
+.lbl:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.btn{font:inherit;font-size:13px;padding:8px 8px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:500}
+.btn.pos{border-color:var(--pos);color:var(--pos);font-weight:500}
+.btn.neg{border-color:var(--neg);color:var(--neg);font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.row .top{display:flex;justify-content:space-between;font-size:13px}
+.val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.sel-box{display:flex;flex-direction:column;gap:8px;border:1px dashed var(--line);border-radius:5px;padding:10px;margin-top:10px}
+.toggles{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.toggles input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.sw{display:inline-block;width:14px;height:3px;border-radius:2px;margin-left:auto;flex:none}
+.read{background:var(--card);border-radius:5px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.read h3{font-size:12px;font-weight:600;margin:0}
+.f{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.f b{color:var(--fg);font-weight:500}
+.eq{border-left:3px solid var(--line);padding-left:8px}
+table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;font-variant-numeric:tabular-nums}
+th{font-family:var(--body);font-weight:600;color:var(--muted);text-align:right;padding:3px 4px;font-size:11px}
+th:first-child,td:first-child{text-align:left}
+td{text-align:right;padding:3px 4px;border-top:1px solid var(--line);color:var(--fg)}
+.tbl-wrap{overflow-x:auto}
+canvas.chart{width:100%;height:160px;display:block;margin-top:4px}
+.clegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+.clegend span{display:inline-flex;gap:5px;align-items:center}
+.ln{width:16px;height:0;border-top:2px solid}
+.box{width:12px;height:10px;border-radius:2px}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.note p{margin:0 0 7px}
+.note ol{margin:0 0 7px;padding-left:18px}
+.note li{margin-bottom:5px}
+.note b{color:var(--fg);font-weight:600}
+.formula{font-family:var(--mono);color:var(--fg);background:var(--card);padding:6px 8px;border-radius:4px;display:block;margin:4px 0 8px;text-align:center}
+.credit{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11px;line-height:1.5;color:var(--muted)}
+.credit b{color:var(--fg);font-weight:500}
+.credit a{color:var(--accent);font-weight:500}
+.credit p{margin:8px 0 0}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <button class="show-panel" id="show-panel" hidden>Panel ⟨</button>
+    <div class="hint">Hilos cargados perpendiculares a la pantalla. Arrastrá las cargas, la superficie gaussiana (adentro) y su manija (círculo blanco) para cambiar el tamaño.</div>
+    <div class="banner" id="banner" hidden>Dibujá una curva cerrada con el mouse o el dedo</div>
+    <div class="gauss-box" id="gauss-box"></div>
+  </div>
+  <aside id="panel">
+    <div class="head">
+      <div>
+        <h1>Ley de Gauss y Flujo</h1>
+        <p class="sub">Unidad 1, tema 2: inducción electrostática, flujo de campo eléctrico, densidad de flujo y Ley de Gauss.</p>
+      </div>
+      <button class="icon-btn" id="hide-panel" aria-label="Ocultar panel" title="Ocultar panel">⟩</button>
+    </div>
+
+    <details id="d-config" open>
+      <summary>Configuración</summary>
+      <span class="lbl">Escenario</span>
+      <div class="grid2">
+        <button class="btn" data-preset="one">Una carga adentro</button>
+        <button class="btn" data-preset="out">Carga afuera</button>
+        <button class="btn" data-preset="dipole">Dipolo</button>
+        <button class="btn" data-preset="many">Varias cargas</button>
+        <button class="btn" data-preset="induct" style="grid-column:1/-1">Inducción: conductor neutro</button>
+      </div>
+
+      <span class="lbl">Cargas (hilos) · <span id="count"></span></span>
+      <div class="grid2">
+        <button class="btn pos" id="add-pos">+ Positiva</button>
+        <button class="btn neg" id="add-neg">− Negativa</button>
+      </div>
+      <div class="sel-box" id="sel-box">
+        <div class="row" style="margin-top:0">
+          <div class="top"><label for="lam" id="lam-l">Carga seleccionada</label><span class="val" id="lam-v"></span></div>
+          <input type="range" id="lam" min="-20" max="20" step="1" value="10">
+        </div>
+        <div class="grid2">
+          <button class="btn" id="flip">Invertir signo</button>
+          <button class="btn" id="del">Eliminar</button>
+        </div>
+      </div>
+
+      <span class="lbl">Superficie gaussiana</span>
+      <div class="grid3" role="group" aria-label="Forma de la superficie">
+        <button class="btn" id="s-circle" aria-pressed="true">Círculo</button>
+        <button class="btn" id="s-rect" aria-pressed="false">Rectángulo</button>
+        <button class="btn" id="s-free" aria-pressed="false">Dibujar</button>
+      </div>
+      <div class="row">
+        <div class="top"><label for="size">Tamaño</label><span class="val" id="size-v"></span></div>
+        <input type="range" id="size" min="20" max="420" step="1" value="120">
+      </div>
+
+      <span class="lbl">Conductor neutro</span>
+      <div class="toggles"><label><input type="checkbox" id="t-cond"> Colocar un conductor (cilindro metálico)</label></div>
+      <div class="row" id="r-crad" hidden>
+        <div class="top"><label for="crad">Radio del conductor</label><span class="val" id="crad-v"></span></div>
+        <input type="range" id="crad" min="20" max="150" step="1" value="60">
+      </div>
+      <span class="lbl">Carga de prueba y flechas</span>
+      <button class="btn" id="q0flip" style="width:100%">q₀ = +1 nC · invertir signo</button>
+    </details>
+
+    <details id="d-show" open>
+      <summary>Mostrar</summary>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-flux" checked> Flujo en la superficie (E·n̂) <span class="sw" style="background:linear-gradient(90deg,var(--out) 50%,var(--in) 50%)"></span></label>
+        <label><input type="checkbox" id="t-enc" checked> Resaltar cargas encerradas <span class="sw" style="background:var(--enc)"></span></label>
+        <label><input type="checkbox" id="t-vec" checked> Vectores de campo E <span class="sw" style="background:var(--vec)"></span></label>
+        <label><input type="checkbox" id="t-lines"> Líneas de campo <span class="sw" style="background:var(--flines)"></span></label>
+        <label><input type="checkbox" id="t-induced" checked> Carga inducida en el conductor</label>
+        <label><input type="checkbox" id="t-pot"> Potencial: equipotenciales y gráfico V <span class="sw" style="background:var(--pot)"></span></label>
+        <label><input type="checkbox" id="t-shade"> Sombrear el potencial (+ rojo, − azul)</label>
+        <label><input type="checkbox" id="t-gradgrid"> Gradiente ∇V en todo el plano <span class="sw" style="background:var(--grad)"></span></label>
+        <label><input type="checkbox" id="t-grad"> Gradiente ∇V en q₀, con su cálculo (requiere la sonda)</label>
+        <label><input type="checkbox" id="t-probe"> Carga de prueba q₀ (sonda): E y densidad de flujo D <span class="sw" style="background:var(--dfield)"></span></label>
+        <label><input type="checkbox" id="t-normals"> Vectores normales n̂ de la superficie</label>
+        <label><input type="checkbox" id="t-tags" checked> Etiquetas con valores</label>
+        <label><input type="checkbox" id="t-box" checked> Resumen de Gauss sobre el lienzo</label>
+        <label><input type="checkbox" id="t-grid" checked> Cuadrícula (cada 5 cm)</label>
+      </div>
+      <span class="lbl" style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 0">Aspecto de los vectores y textos</span>
+      <div class="row">
+        <div class="top"><label for="scale">Escala de las flechas</label><span class="val" id="scale-v">×1,00</span></div>
+        <input type="range" id="scale" min="-1" max="2" step="0.05" value="0">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gsize">Tamaño de los vectores de la grilla</label><span class="val" id="gsize-v">×1,00</span></div>
+        <input type="range" id="gsize" min="0.3" max="3" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gmin">Intensidad de los vectores de la grilla</label><span class="val" id="gmin-v">10 %</span></div>
+        <input type="range" id="gmin" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gw">Grosor de los vectores</label><span class="val" id="gw-v">×1,00</span></div>
+        <input type="range" id="gw" min="0.6" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gtxt">Tamaño del texto en el lienzo</label><span class="val" id="gtxt-v">×1,20</span></div>
+        <input type="range" id="gtxt" min="0.8" max="2" step="0.05" value="1.2">
+      </div>
+    </details>
+
+    <details id="d-read" open>
+      <summary>Ecuaciones en vivo</summary>
+      <div class="read" aria-live="polite">
+        <div id="r-gauss"></div>
+        <div id="r-table"></div>
+        <div id="r-probe"></div>
+      </div>
+    </details>
+
+    <details id="d-charts" open>
+      <summary>Gráficos</summary>
+      <span class="lbl">E·n̂ a lo largo de la superficie (el área es el flujo)</span>
+      <canvas class="chart" id="ch-en"></canvas>
+      <div class="clegend"><span><i class="box" style="background:var(--out)"></i>Sale (E·n̂ &gt; 0)</span><span><i class="box" style="background:var(--in)"></i>Entra (E·n̂ &lt; 0)</span></div>
+      <div id="vchart-wrap" hidden>
+        <span class="lbl" id="vchart-t">Potencial a lo largo de la dirección de E en q₀</span>
+        <canvas class="chart" id="ch-v"></canvas>
+        <div class="clegend"><span><i class="ln" style="border-color:var(--pot)"></i>V</span><span><i class="ln" style="border-color:var(--grad);border-top-style:dashed"></i>Tangente en q₀: pendiente = componente de ∇V = −E</span></div>
+      </div>
+      <span class="lbl">Flujo según el tamaño de la superficie</span>
+      <canvas class="chart" id="ch-size"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--fg)"></i>Φ calculado</span><span><i class="ln" style="border-color:var(--enc);border-top-style:dashed"></i>λ_enc / ε₀</span></div>
+    </details>
+
+    <details id="d-theory">
+      <summary>Teoría y experimentos</summary>
+      <div class="note">
+        <p><b>Por qué hilos.</b> Cada carga es un hilo infinito perpendicular a la pantalla, con densidad lineal λ (nC/m). Así, cada curva cerrada que ves es el corte de un cilindro, que sí es una superficie cerrada. Todos los flujos se dan por metro de largo del cilindro. Con cargas puntuales en 3D vale lo mismo, pero con superficies cerradas en 3D.</p>
+        <p><b>Flujo eléctrico.</b> Mide cuánto campo atraviesa una superficie. En cada tramo se proyecta E sobre la normal hacia afuera n̂: lo que <b style="color:var(--out)">sale</b> suma y lo que <b style="color:var(--in)">entra</b> resta.</p>
+        <span class="formula">Φ = ∮ E · n̂ dA</span>
+        <p><b>Ley de Gauss.</b> El flujo total depende solo de la <b style="color:var(--enc)">carga encerrada</b>, no de la forma ni del tamaño de la superficie, ni de las cargas de afuera:</p>
+        <span class="formula">∮ E · dA = Q_enc / ε₀</span>
+        <p><b>Densidad de flujo.</b> D = ε₀E, en C/m². Con D, Gauss queda sin constantes: ∮ D · dA = Q_enc. Acá D se muestra en <b style="color:var(--dfield)">dorado</b>.</p>
+        <p><b style="color:var(--pot)">Potencial de un hilo.</b> V = −2kλ·ln(r/r₀). A diferencia de una carga puntual, no se anula en el infinito: hace falta una referencia. Acá V = 0 a r₀ = 1 m de cada hilo. Lo físico no depende de esa elección: las diferencias ΔV, el gradiente y el campo E = −∇V. Un conductor es siempre una región equipotencial.</p>
+        <p><b>Código de colores.</b> <b style="color:var(--pot)">V, potencial</b> · <b style="color:var(--grad)">∇V, gradiente</b> · <b style="color:var(--dv)">ΔV, diferencia de potencial</b> · <b style="color:var(--dfield)">D, densidad de flujo</b> · <b style="color:var(--out)">flujo saliente</b> · <b style="color:var(--in)">flujo entrante</b> · <b style="color:var(--enc)">carga encerrada</b>.</p>
+        <p><b>Inducción electrostática.</b> En un conductor las cargas libres se mueven hasta que el campo adentro es cero. Al acercar una carga externa, el conductor neutro se polariza: aparece carga de signo opuesto del lado cercano y de igual signo del lado lejano, y la carga total sigue siendo cero.</p>
+        <p><b>Experimentos para probar</b></p>
+        <ol>
+          <li>En "Una carga adentro", agrandá, achicá y mové la superficie sin dejar afuera la carga. El flujo no cambia. Probá con un rectángulo o dibujá una forma rara: tampoco cambia.</li>
+          <li>En "Carga afuera", mirá las flechas: el naranja y el violeta se compensan. En el gráfico E·n̂, el área positiva y la negativa son iguales y el flujo neto da 0.</li>
+          <li>Mirá el gráfico "Flujo según el tamaño". Φ es constante y solo salta cuando la superficie pasa por encima de una carga: cada escalón vale λ/ε₀.</li>
+          <li>En "Dipolo", encerrá las dos cargas: Φ = 0 aunque haya campo en toda la superficie. Encerrá una sola y el flujo pasa a ±λ/ε₀.</li>
+          <li>En "Inducción", acercá la carga al conductor y mirá cómo se concentra la carga inducida. Achicá la superficie hasta dejarla dentro del metal: E = 0, Φ = 0 y no hay carga encerrada.</li>
+          <li>Prendé la sonda q₀: D y E apuntan igual y D = ε₀E en cada punto.</li>
+        </ol>
+        <p>El conductor se resuelve exacto con el método de imágenes para un cilindro neutro. El flujo se calcula sumando E·n̂ en unos 400 tramos de la superficie: si una carga queda justo sobre la curva, el cálculo deja de ser confiable.</p>
+      </div>
+    </details>
+
+    <footer class="credit">Simulación creada por <b>María del Mar Serra</b><br>UTN · Facultad Regional Tucumán · Generada con Claude
+      <p>Para explorar más: <a href="https://phet.colorado.edu/es/simulations/charges-and-fields" target="_blank" rel="noopener">«Cargas y campos»</a> y <a href="https://phet.colorado.edu/es/simulations/balloons-and-static-electricity" target="_blank" rel="noopener">«Globos y electricidad estática»</a> de <a href="https://phet.colorado.edu/es/" target="_blank" rel="noopener">PhET Interactive Simulations</a>, University of Colorado Boulder. Este simulador es independiente: no está afiliado ni respaldado por PhET.</p>
+      <p><b>Aviso.</b> Simulador hecho con fines educativos. Usa aproximaciones numéricas y simplificaciones, y puede contener errores o incongruencias. No reemplaza a la bibliografía de la cátedra ni a las simulaciones originales.</p>
+    </footer>
+  </aside>
+</div>
+
+<script>
+(()=>{
+var GV={size:1.5,min:.1,w:1,txt:1.2};
+// carga de prueba: borde amarillo (identifica a q₀) y símbolo rojo + o azul − (su signo)
+function q0Glyph(x,y,s){const r=10;ctx.fillStyle=T.card;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle=T.test;ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+  ctx.strokeStyle=s>0?T.pos:T.neg;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x-4.5,y);ctx.lineTo(x+4.5,y);if(s>0){ctx.moveTo(x,y-4.5);ctx.lineTo(x,y+4.5);}ctx.stroke();}
+const q0txt=()=>'q₀ = '+(S.q0s>0?'+':'−')+'1 nC';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const K=8.99e9,E0=8.854e-12,PXM=1000; // 100 px = 10 cm
+let W=0,H=0,dpr=1,T={};
+const S={scale:2.5,q0s:1,charges:[],sel:null,
+  surf:{type:'circle',cx:0,cy:0,size:120,free:null},
+  cond:{on:false,x:0,y:0,a:60},
+  probe:{x:0,y:0},drawing:false,stroke:[],drag:null,
+  show:{pot:false,shade:false,gradgrid:false,grad:false,flux:true,enc:true,vec:true,lines:false,induced:true,probe:false,normals:false,tags:true,box:true,grid:true}};
+
+// ---------- geometría de la superficie ----------
+function polygon(k=1){const s=S.surf,sz=s.size*k,P=[];
+  if(s.type==='circle'){const n=400;for(let i=0;i<n;i++){const t=Math.PI/2+2*Math.PI*i/n;P.push([s.cx+sz*Math.cos(t),s.cy+sz*Math.sin(t)]);}}
+  else if(s.type==='rect'){const w=sz*1.4,h=sz,n=100,C=[[-w,-h],[w,-h],[w,h],[-w,h]];
+    for(let e=0;e<4;e++){const a=C[e],b=C[(e+1)%4];for(let i=0;i<n;i++){const t=i/n;P.push([s.cx+a[0]+(b[0]-a[0])*t,s.cy+a[1]+(b[1]-a[1])*t]);}}}
+  else{for(const[u,v]of s.free)P.push([s.cx+u*sz,s.cy+v*sz]);}
+  return P;}
+function area(P){let a=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];a+=p[0]*q[1]-q[0]*p[1];}return a/2;}
+function inside(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+function resample(pts,n){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const tot=L[L.length-1],out=[];let j=0;for(let i=0;i<n;i++){const d=tot*i/n;while(j<L.length-2&&L[j+1]<d)j++;const t=(d-L[j])/((L[j+1]-L[j])||1);
+    out.push([pts[j][0]+(pts[j+1][0]-pts[j][0])*t,pts[j][1]+(pts[j+1][1]-pts[j][1])*t]);}return out;}
+
+// ---------- fuentes: hilos reales + imágenes del conductor ----------
+const inCond=(x,y)=>S.cond.on&&Math.hypot(x-S.cond.x,y-S.cond.y)<S.cond.a;
+function images(){const c=S.cond,out=[];if(!c.on)return out;
+  for(const q of S.charges){const dx=q.x-c.x,dy=q.y-c.y,d=Math.hypot(dx,dy);if(d<=c.a)continue;const f=c.a*c.a/(d*d);
+    out.push({x:c.x+dx*f,y:c.y+dy*f,lam:-q.lam},{x:c.x,y:c.y,lam:q.lam});}return out;}
+let IMG=[];
+function addField(o,src,x,y){const dx=(x-src.x)/PXM,dy=(y-src.y)/PXM,r2=Math.max(dx*dx+dy*dy,3.6e-5),e=2*K*src.lam*1e-9/r2;o[0]+=e*dx;o[1]+=e*dy;}
+function fieldAt(x,y){const o=[0,0];if(inCond(x,y))return o;for(const q of S.charges)addField(o,q,x,y);for(const q of IMG)addField(o,q,x,y);return o;}
+
+// ---------- potencial (referencia V = 0 a 1 m de cada hilo) ----------
+function addPot(src,x,y){const r=Math.max(Math.hypot(x-src.x,y-src.y)/PXM,.006);return-2*K*src.lam*1e-9*Math.log(r);}
+function potRaw(x,y){let v=0;for(const q of S.charges)v+=addPot(q,x,y);for(const q of IMG)v+=addPot(q,x,y);return v;}
+function potAt(x,y){if(inCond(x,y))return potRaw(S.cond.x+S.cond.a+.6,S.cond.y);return potRaw(x,y);}
+const HG=2;function gradAt(x,y){const h=HG/PXM;return[(potAt(x+HG,y)-potAt(x-HG,y))/(2*h),(potAt(x,y-HG)-potAt(x,y+HG))/(2*h)];}
+function fmtV(v){const a=Math.abs(v),t=x=>{const r=Math.abs(x)>=100?x.toFixed(0):Math.abs(x)>=10?x.toFixed(1):x.toFixed(2);return r.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace('.',',');};
+  if(a>=1e6)return t(v/1e6)+' MV';if(a>=1e3)return t(v/1e3)+' kV';return t(v)+' V';}
+function niceStep(x){const e=10**Math.floor(Math.log10(x)),m=x/e;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*e;}
+const MS=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],[[3,0],[2,1]],[[0,2]],[[3,0]],[[3,0]],[[0,2]],[[0,1],[3,2]],[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
+function rgba(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');const n=parseInt(hex,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function drawPotential(){const cs=8,nx=Math.ceil(W/cs)+1,ny=Math.ceil(H/cs)+1,G=new Float64Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)G[j*nx+i]=potAt(i*cs,j*cs);
+  const srt=Array.from(G).sort((a,b)=>a-b),lo=srt[Math.floor(srt.length*.03)],hi=srt[Math.floor(srt.length*.97)];if(!(hi>lo))return;
+  if(S.show.shade){const mx=Math.max(Math.abs(lo),Math.abs(hi));
+    for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=(G[j*nx+i]+G[j*nx+i+1]+G[(j+1)*nx+i]+G[(j+1)*nx+i+1])/4;
+      ctx.fillStyle=rgba(v>0?T.pos:T.neg,Math.min(1,Math.abs(v)/mx)*.32);ctx.fillRect(i*cs,j*cs,cs,cs);}}
+  const st=niceStep((hi-lo)/8),levels=[];for(let L=Math.ceil(lo/st)*st;L<=hi;L+=st)levels.push(Math.abs(L)<st*1e-6?0:L);
+  ctx.lineWidth=1.2;ctx.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;
+  for(const L of levels){ctx.strokeStyle=T.pot;ctx.setLineDash(L===0?[6,4]:[3,3]);ctx.beginPath();let best=null;
+    for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=[G[j*nx+i],G[j*nx+i+1],G[(j+1)*nx+i+1],G[(j+1)*nx+i]];
+      const k=(v[0]>L)<<3|(v[1]>L)<<2|(v[2]>L)<<1|(v[3]>L);if(!k||k===15)continue;const x0=i*cs,y0=j*cs,f=(a,b)=>(L-a)/(b-a);
+      const P=e=>e===0?[x0+cs*f(v[0],v[1]),y0]:e===1?[x0+cs,y0+cs*f(v[1],v[2])]:e===2?[x0+cs*f(v[3],v[2]),y0+cs]:[x0,y0+cs*f(v[0],v[3])];
+      for(const[a,b]of MS[k]){const p=P(a),q=P(b);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;if(mx<W-70&&my>24&&my<H-30&&(!best||mx>best[0]))best=[mx,my];}}
+    ctx.stroke();ctx.setLineDash([]);
+    if(best){const t=fmtV(L),w=ctx.measureText(t).width+6;ctx.fillStyle=T.canvas;ctx.fillRect(best[0]+3,best[1]-7,w,14);ctx.fillStyle=T.pot;ctx.fillText(t,best[0]+6,best[1]+4);}}}
+function drawGradGrid(){const sp=36,Eref=2*K*10e-9/.1;
+  for(let y=sp;y<H;y+=sp)for(let x=sp;x<W;x+=sp){if(S.charges.some(c=>Math.hypot(c.x-x,c.y-y)<18)||inCond(x,y))continue;
+    const[gx,gy]=gradAt(x,y),m=Math.hypot(gx,gy);if(m<1e-3)continue;
+    ctx.globalAlpha=Math.min(1,Math.max(GV.min,.25+.6*Math.log10(m/Eref*3+1e-9)));arrow(x-gx/m*7*GV.size,y+gy/m*7*GV.size,gx/m*14*GV.size,-gy/m*14*GV.size,T.grad,1.5);}
+  ctx.globalAlpha=1;}
+function gArrowPair(cx,cy,gxs,gys,L,col){const m=Math.hypot(gxs,gys);if(!m)return;const ux=gxs/m,uy=gys/m;arrow(cx,cy,ux*L,uy*L,col,3);
+  const tx=-uy,ty=ux,s=34;ctx.strokeStyle=T.pot;ctx.lineWidth=1.6;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(cx-tx*s,cy-ty*s);ctx.lineTo(cx+tx*s,cy+ty*s);ctx.stroke();ctx.setLineDash([]);
+  const q=9;ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx+tx*q,cy+ty*q);ctx.lineTo(cx+tx*q+ux*q,cy+ty*q+uy*q);ctx.lineTo(cx+ux*q,cy+uy*q);ctx.stroke();}
+
+// densidad de carga inducida σ(θ) en el conductor
+function inducedRing(n=360){const c=S.cond,out=[];if(!c.on)return out;
+  for(let i=0;i<n;i++){const t=2*Math.PI*(i+.5)/n,ux=Math.cos(t),uy=Math.sin(t),x=c.x+(c.a+.6)*ux,y=c.y+(c.a+.6)*uy,E=fieldAt(x,y);
+    out.push({x:c.x+c.a*ux,y:c.y+c.a*uy,sig:E0*(E[0]*ux+E[1]*uy),dl:2*Math.PI*c.a/n/PXM});}return out;}
+
+// ---------- flujo ----------
+function flux(P,detail){const A=area(P),sgn=A>0?1:-1,n=P.length;let tot=0,pos=0,neg=0;const prof=[];let s=0;
+  const per=detail?S.charges.map(()=>({o:0,i:0})):null,ind={o:0,i:0};
+  for(let k=0;k<n;k++){const p=P[k],q=P[(k+1)%n],dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);if(!len)continue;
+    const nx=sgn*dy/len,ny=-sgn*dx/len,mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,E=fieldAt(mx,my),En=E[0]*nx+E[1]*ny,dl=len/PXM,d=En*dl;
+    tot+=d;if(d>0)pos+=d;else neg+=d;
+    if(detail){prof.push({s:s/PXM,En,mx,my,nx,ny});
+      const inC=inCond(mx,my);let sumOrig=0;
+      S.charges.forEach((c,i)=>{const o=[0,0];addField(o,c,mx,my);const v=(o[0]*nx+o[1]*ny)*dl;sumOrig+=v;if(v>0)per[i].o+=v;else per[i].i+=v;});
+      let vi;if(inC)vi=-sumOrig;else{const o=[0,0];for(const im of IMG)addField(o,im,mx,my);vi=(o[0]*nx+o[1]*ny)*dl;}
+      if(vi>0)ind.o+=vi;else ind.i+=vi;}
+    s+=len;}
+  return{tot,pos,neg,prof,per,ind,perim:s/PXM};}
+function enclosed(P){let real=0,ind=0;const ins=S.charges.map(c=>inside(P,c.x,c.y));S.charges.forEach((c,i)=>{if(ins[i])real+=c.lam*1e-9;});
+  if(S.cond.on)for(const r of RING)if(inside(P,r.x,r.y))ind+=r.sig*r.dl;return{real,ind,tot:real+ind,ins};}
+
+// ---------- formato ----------
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(v,d=3){if(!isFinite(v))return'–';if(Math.abs(v)<1e-30)return'0';const e=Math.floor(Math.log10(Math.abs(v)));
+  if(e>=-2&&e<=3)return v.toFixed(Math.max(0,d-1-e)).replace('.',',');
+  let ee=e,str=(v/10**ee).toFixed(d-1);if(Math.abs(parseFloat(str))>=10){ee++;str=(v/10**ee).toFixed(d-1);}
+  return str.replace('.',',')+' × 10'+String(ee).split('').map(c=>SUP[c]).join('');}
+const n1=v=>v.toFixed(1).replace('.',',');
+const lamS=l=>(l>0?'+':'−')+Math.abs(l)+' nC/m';
+const nm=c=>'λ'+'₀₁₂₃₄₅₆₇₈₉'[S.charges.indexOf(c)+1];
+const FU='N·m/C';
+const fz=(v,d=3)=>Math.abs(v)<1e-6?'0':sci(v,d); // flujo: el ruido numérico se muestra como 0 // unidad del flujo por metro de largo
+
+// ---------- dibujo ----------
+function tokens(){const s=getComputedStyle(document.documentElement);
+  ['canvas','fg','muted','line','card','pos','neg','vec','flines','out','in','enc','dfield','metal','metal-edge','surf','pot','grad','dv','test','force'].forEach(k=>T[k]=s.getPropertyValue('--'+k).trim());T.mono=s.getPropertyValue('--mono');}
+function arrow(x,y,dx,dy,col,w=1.5){const L=Math.hypot(dx,dy);if(L<2)return;w*=GV.w;const ux=dx/L,uy=dy/L,h=Math.min(8,3+L*.3);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx-ux*h*.8,y+dy-uy*h*.8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx-ux*h-uy*h*.5,y+dy-uy*h+ux*h*.5);ctx.lineTo(x+dx-ux*h+uy*h*.5,y+dy-uy*h-ux*h*.5);ctx.closePath();ctx.fill();}
+let TAGS=[];
+function tag(x,y,ux,uy,text,col){TAGS.push({x,y,ux,uy,text,col});}
+function drawTags(){if(!S.show.tags)return;ctx.font='500 '+(11.5*GV.txt).toFixed(1)+'px '+T.mono;const placed=[];
+  for(const t of TAGS){const w=ctx.measureText(t.text).width+12,h=Math.round(20*GV.txt);let bx=t.x+t.ux*(w/2+10)-w/2,by=t.y+t.uy*(h/2+10)-h/2;
+    bx=Math.min(Math.max(bx,4),W-w-4);by=Math.min(Math.max(by,4),H-h-4);
+    for(const p of placed)if(bx<p.x+p.w&&bx+w>p.x&&by<p.y+p.h&&by+h>p.y)by=p.y+p.h+3;placed.push({x:bx,y:by,w,h});
+    ctx.fillStyle=T.card;ctx.strokeStyle=t.col;ctx.lineWidth=1.2;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,10);else ctx.rect(bx,by,w,h);ctx.fill();ctx.stroke();
+    ctx.fillStyle=T.fg;ctx.textBaseline='middle';ctx.fillText(t.text,bx+6,by+h/2+.5);ctx.textBaseline='alphabetic';}}
+
+function drawGrid(){ctx.strokeStyle=T.line;ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.beginPath();
+  for(let x=0;x<W;x+=50){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,H);}for(let y=0;y<H;y+=50){ctx.moveTo(0,y+.5);ctx.lineTo(W,y+.5);}ctx.stroke();ctx.globalAlpha=1;}
+function drawVectors(){const sp=36,Eref=2*K*10e-9/.1;
+  for(let y=sp/2;y<H;y+=sp)for(let x=sp/2;x<W;x+=sp){if(S.charges.some(c=>Math.hypot(c.x-x,c.y-y)<18))continue;
+    const E=fieldAt(x,y),m=Math.hypot(E[0],E[1]);if(m<1e-3)continue;
+    ctx.globalAlpha=Math.min(1,Math.max(GV.min,.25+.6*Math.log10(m/Eref*3+1e-9)));arrow(x-E[0]/m*7*GV.size,y-E[1]/m*7*GV.size,E[0]/m*14*GV.size,E[1]/m*14*GV.size,T.vec,1.3);}
+  ctx.globalAlpha=1;}
+function drawLines(){const pos=S.charges.filter(c=>c.lam>0),starts=[];
+  for(const c of pos){const n=Math.max(6,Math.min(36,Math.round(Math.abs(c.lam)*1.6)));for(let i=0;i<n;i++){const a=2*Math.PI*(i+.5)/n;starts.push([c.x+12*Math.cos(a),c.y+12*Math.sin(a),1]);}}
+  if(S.cond.on){const R=RING.filter(r=>r.sig>0),tot=R.reduce((a,r)=>a+r.sig*r.dl,0),n=Math.round(tot/1e-9*1.6);let acc=0,k=0;
+    for(const r of R){acc+=r.sig*r.dl/1e-9*1.6;while(k<n&&acc>k+.5){const ux=(r.x-S.cond.x)/S.cond.a,uy=(r.y-S.cond.y)/S.cond.a;starts.push([r.x+ux*2,r.y+uy*2,1]);k++;}}}
+  if(!starts.length)for(const c of S.charges){const n=Math.max(6,Math.min(36,Math.round(Math.abs(c.lam)*1.6)));for(let i=0;i<n;i++){const a=2*Math.PI*(i+.5)/n;starts.push([c.x+12*Math.cos(a),c.y+12*Math.sin(a),-1]);}}
+  ctx.strokeStyle=T.flines;ctx.lineWidth=1.1;ctx.globalAlpha=.85;
+  for(let[x,y,dir]of starts){ctx.beginPath();ctx.moveTo(x,y);const marks=[];
+    for(let k=0;k<700;k++){let E=fieldAt(x,y),m=Math.hypot(E[0],E[1]);if(m<1e-6)break;const h=3*dir;
+      const mx=x+E[0]/m*h/2,my=y+E[1]/m*h/2;E=fieldAt(mx,my);m=Math.hypot(E[0],E[1]);if(m<1e-6)break;x+=E[0]/m*h;y+=E[1]/m*h;ctx.lineTo(x,y);
+      if(k===30||k%160===110)marks.push([x,y,E[0]/m*dir,E[1]/m*dir]);
+      if(x<-40||y<-40||x>W+40||y>H+40||inCond(x,y))break;if(S.charges.some(o=>(dir>0?o.lam<0:o.lam>0)&&Math.hypot(o.x-x,o.y-y)<11))break;}
+    ctx.stroke();for(const[a,b,ux,uy]of marks)arrow(a-ux*5,b-uy*5,ux*7,uy*7,T.flines,1.1);}
+  ctx.globalAlpha=1;}
+function drawConductor(){const c=S.cond;ctx.fillStyle=T.metal;ctx.strokeStyle=T['metal-edge'];ctx.lineWidth=2;ctx.beginPath();ctx.arc(c.x,c.y,c.a,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle=T.muted;ctx.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;ctx.textAlign='center';ctx.fillText('conductor',c.x,c.y+4);ctx.fillText('E = 0',c.x,c.y+18);ctx.textAlign='left';
+  if(S.show.induced&&RING.length){const smax=Math.max(...RING.map(r=>Math.abs(r.sig)))||1,n=40,step=RING.length/n;
+    for(let i=0;i<n;i++){const r=RING[Math.floor(i*step)],a=Math.abs(r.sig)/smax;if(a<.06)continue;const ux=(r.x-c.x)/c.a,uy=(r.y-c.y)/c.a,x=r.x-ux*7,y=r.y-uy*7;
+      ctx.globalAlpha=Math.min(1,.25+a);ctx.strokeStyle=r.sig>0?T.pos:T.neg;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);if(r.sig>0){ctx.moveTo(x,y-3);ctx.lineTo(x,y+3);}ctx.stroke();}
+    ctx.globalAlpha=1;}}
+function drawCharge(c,enc){const r=10+Math.min(8,Math.abs(c.lam)*.4),col=c.lam>0?T.pos:T.neg;
+  if(enc&&S.show.enc){ctx.strokeStyle=T.enc;ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,r+5,0,7);ctx.stroke();}
+  if(c===S.sel){ctx.strokeStyle=T.fg;ctx.lineWidth=1.3;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(c.x,c.y,r+10,0,7);ctx.stroke();ctx.setLineDash([]);}
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(c.x-5,c.y);ctx.lineTo(c.x+5,c.y);if(c.lam>0){ctx.moveTo(c.x,c.y-5);ctx.lineTo(c.x,c.y+5);}ctx.stroke();
+  ctx.fillStyle=T.fg;ctx.font='500 '+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.textAlign='center';ctx.fillText(nm(c)+' '+lamS(c.lam),c.x,c.y+r+16);ctx.textAlign='left';}
+
+let LAST=null,RING=[];
+function draw(){if(!W)return;tokens();TAGS=[];IMG=images();RING=inducedRing();
+  ctx.fillStyle=T.canvas;ctx.fillRect(0,0,W,H);if(S.show.grid)drawGrid();
+  if(S.cond.on)drawConductor();
+  if(S.show.pot&&S.charges.length)drawPotential();
+  if(S.show.vec)drawVectors();if(S.show.gradgrid&&S.charges.length)drawGradGrid();if(S.show.lines)drawLines();
+  const P=polygon(),F=flux(P,true),enc=enclosed(P);LAST={P,F,enc};
+  // superficie
+  ctx.strokeStyle=T.surf;ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+  // inicio y sentido del recorrido s
+  const p0=P[0],p1=P[6]||P[1];ctx.fillStyle=T.surf;ctx.beginPath();ctx.arc(p0[0],p0[1],3.5,0,7);ctx.fill();ctx.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText('s = 0',p0[0]+8,p0[1]-6);
+  arrow(p0[0],p0[1],(p1[0]-p0[0])*1.6,(p1[1]-p0[1])*1.6,T.surf,1.4);
+  // flujo en la superficie
+  if(S.show.flux){const Eref=2*K*10e-9/.1,step=Math.max(1,Math.round(F.prof.length/44));
+    for(let i=0;i<F.prof.length;i+=step){const q=F.prof[i],L=Math.max(-140,Math.min(140,q.En/Eref*30*S.scale));if(Math.abs(L)<2)continue;
+      const col=q.En>0?T.out:T.in;if(q.En>0)arrow(q.mx,q.my,q.nx*L,q.ny*L,col,2);else arrow(q.mx-q.nx*L,q.my-q.ny*L,q.nx*L,q.ny*L,col,2);}}
+  if(S.show.normals){const step=Math.max(1,Math.round(F.prof.length/28));for(let i=0;i<F.prof.length;i+=step){const q=F.prof[i];arrow(q.mx,q.my,q.nx*18,q.ny*18,T.muted,1.1);}
+    const q=F.prof[Math.round(F.prof.length*.12)];if(q){ctx.fillStyle=T.muted;ctx.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText('n̂',q.mx+q.nx*24,q.my+q.ny*24);}}
+  // manija de tamaño
+  const hx=S.surf.cx+handleOffset(),hy=S.surf.cy;ctx.fillStyle=T.canvas;ctx.strokeStyle=T.surf;ctx.lineWidth=2;ctx.beginPath();ctx.arc(hx,hy,7,0,7);ctx.fill();ctx.stroke();
+  S.charges.forEach((c,i)=>drawCharge(c,enc.ins[i]));
+  // trazo a mano en curso
+  if(S.drawing&&S.stroke.length>1){ctx.strokeStyle=T.surf;ctx.lineWidth=2;ctx.beginPath();S.stroke.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
+  // sonda
+  if(S.show.probe){const p=S.probe,E=fieldAt(p.x,p.y),m=Math.hypot(E[0],E[1]);
+    if(m>0){const L=Math.min(420,Math.max(10,m/(2*K*10e-9/.1)*40*S.scale)),ux=E[0]/m,uy=E[1]/m;arrow(p.x,p.y,ux*L,uy*L,T.vec,2.6);arrow(p.x+uy*5,p.y-ux*5,ux*L*.8,uy*L*.8,T.dfield,2.6);
+      {const fs=S.q0s*.65;ctx.setLineDash([5,3]);arrow(p.x-uy*6,p.y+ux*6,ux*L*fs,uy*L*fs,T.force,2.2);ctx.setLineDash([]);tag(p.x-uy*6+ux*L*fs,p.y+ux*6+uy*L*fs,-uy,ux,'F = '+sci(m*1e-9)+' N',T.force);}
+      tag(p.x+ux*L,p.y+uy*L,ux,uy,'E = '+sci(m)+' N/C',T.vec);tag(p.x,p.y,-ux,-uy,'D = '+sci(E0*m)+' C/m²',T.dfield);}
+    if(S.show.grad&&S.charges.length&&!inCond(p.x,p.y)){const[gx,gy]=gradAt(p.x,p.y),gm=Math.hypot(gx,gy);if(gm){const L=Math.min(420,Math.max(10,gm/(2*K*10e-9/.1)*40*S.scale));gArrowPair(p.x,p.y,gx,-gy,L,T.grad);tag(p.x+gx/gm*L,p.y-gy/gm*L,gx/gm,-gy/gm,'∇V = '+sci(gm)+' V/m',T.grad);}}
+    if(S.show.pot&&S.charges.length)tag(p.x,p.y,0,1,'V = '+fmtV(potAt(p.x,p.y)),T.pot);
+    q0Glyph(p.x,p.y,S.q0s);
+    ctx.fillStyle=T.test;ctx.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText(q0txt(),p.x+10,p.y-10);}
+  // etiqueta del flujo en la superficie
+  let top=P[0];for(const p of P)if(p[1]<top[1])top=p;tag(top[0],top[1],0,-1,'Φ = '+fz(F.tot)+' '+FU,T.surf);
+  drawTags();readouts();charts();gaussBox();}
+function handleOffset(){const s=S.surf;if(s.type==='circle')return s.size;if(s.type==='rect')return s.size*1.4;return s.size*Math.max(...s.free.map(p=>p[0]));}
+
+// ---------- lecturas ----------
+function gaussBox(){const b=$('gauss-box');b.hidden=!S.show.box;if(!S.show.box||!LAST)return;const{F,enc}=LAST,r=enc.tot/E0;
+  b.innerHTML=`Φ = <b>${fz(F.tot)}</b> ${FU}<br><span style="color:var(--enc)">λ_enc/ε₀ = ${fz(r)}</span> ${FU}`;}
+function readouts(){if(!LAST)return;const{F,enc}=LAST,ratio=enc.tot/E0,err=Math.abs(F.tot-ratio)/Math.max(Math.abs(ratio),Math.abs(F.tot),1e-9)*100;
+  const encList=S.charges.filter((c,i)=>enc.ins[i]).map(c=>`${nm(c)} (${lamS(c.lam)})`).join(' + ')||'ninguna';
+  $('r-gauss').innerHTML=`<h3>Ley de Gauss</h3>
+  <div class="eq" style="border-color:var(--surf)"><div class="f">Φ = ∮ E·n̂ dl ≈ Σ E·n̂ Δl (${LAST.P.length} tramos)<br>
+  = <span style="color:var(--out)">${fz(F.pos)} sale</span> <span style="color:var(--in)">− ${fz(-F.neg)} entra</span><br>= <b>${fz(F.tot)} ${FU}</b></div></div>
+  <div class="eq" style="border-color:var(--enc)"><div class="f" style="color:var(--enc)">Cargas encerradas: ${encList}${S.cond.on&&Math.abs(enc.ind)>1e-14?`<br>+ carga inducida encerrada: ${sci(enc.ind*1e9)} nC/m`:''}
+  <br>λ_enc = ${Math.abs(enc.tot)<1e-15?'0':sci(enc.tot*1e9)} nC/m<br>λ_enc / ε₀ = ${Math.abs(enc.tot)<1e-15?'0':sci(enc.tot)} / 8,854×10⁻¹² = <b>${fz(ratio)} ${FU}</b></div></div>
+  <div class="f">Diferencia entre Φ y λ_enc/ε₀: ${err<.05?'menos de 0,05':n1(err)} %</div>
+  <div class="eq" style="border-color:var(--dfield)"><div class="f" style="color:var(--dfield)">Con densidad de flujo D = ε₀E:<br>∮ D·n̂ dl = ε₀·Φ = <b>${(Math.abs(F.tot)<1e-6?'0':sci(E0*F.tot*1e9))} nC/m</b> = λ_enc</div></div>`;
+  // tabla por carga
+  let rows=S.charges.map((c,i)=>{const p=F.per[i];return`<tr><td style="color:var(${c.lam>0?'--pos':'--neg'})">${nm(c)}${enc.ins[i]?' ●':''}</td><td style="color:var(--out)">${fz(p.o,2)}</td><td style="color:var(--in)">${fz(p.i,2)}</td><td><b>${fz(p.o+p.i,2)}</b></td></tr>`;}).join('');
+  if(S.cond.on)rows+=`<tr><td>Inducida</td><td style="color:var(--out)">${fz(F.ind.o,2)}</td><td style="color:var(--in)">${fz(F.ind.i,2)}</td><td><b>${fz(F.ind.o+F.ind.i,2)}</b></td></tr>`;
+  $('r-table').innerHTML=`<h3>Aporte de cada carga al flujo</h3><div class="tbl-wrap"><table><thead><tr><th>Fuente</th><th>Sale</th><th>Entra</th><th>Neto</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="f">● = encerrada. Las de afuera dan neto ≈ 0: su campo entra por un lado y sale por el otro.</div>`;
+  const rp=$('r-probe');rp.hidden=!S.show.probe;
+  if(S.show.probe){const p=S.probe,E=fieldAt(p.x,p.y),m=Math.hypot(E[0],E[1]);
+    rp.innerHTML=`<h3>En la carga de prueba q₀</h3><div class="f">${inCond(p.x,p.y)?'Dentro del conductor: E = 0 y D = 0<br>':''}E = <b>${sci(m)} N/C</b><br><span style="color:var(--force)">F = q₀·E = ${S.q0s>0?'+':'−'}1 nC · E = <b>${sci(m*1e-9)} N</b>${S.q0s<0?' (q₀ negativa: F apunta contra E)':''}</span><br><span style="color:var(--dfield)">D = ε₀·E = 8,854×10⁻¹² · ${sci(m)} = <b>${sci(E0*m)} C/m²</b></span>${S.show.pot||S.show.grad?`<br><span style="color:var(--pot)">V = −2k·Σ λᵢ·ln(rᵢ / 1 m) = <b>${fmtV(potAt(p.x,p.y))}</b></span>`:''}${S.show.grad&&!inCond(p.x,p.y)?(()=>{const[gx,gy]=gradAt(p.x,p.y);return`<br><span style="color:var(--grad)">∂V/∂x ≈ [V(x+h) − V(x−h)] / 2h = <b>${sci(gx)} V/m</b><br>∂V/∂y ≈ <b>${sci(gy)} V/m</b> · |∇V| = <b>${sci(Math.hypot(gx,gy))} V/m</b><br>Comparación: −Eₓ = ${sci(-E[0])} · −E_y = ${sci(E[1])}</span>`;})():''}</div>`;}
+  // controles dependientes
+  const s=S.sel;$('sel-box').hidden=!s;$('count').textContent=S.charges.length+' de 8';$('add-pos').disabled=$('add-neg').disabled=S.charges.length>=8;
+  $('del').disabled=!s;if(s){$('lam').value=s.lam;$('lam-v').textContent=lamS(s.lam);$('lam-l').textContent='Valor de '+nm(s);}
+  $('size-v').textContent=n1(S.surf.size/10)+' cm';$('crad-v').textContent=n1(S.cond.a/10)+' cm';$('r-crad').hidden=!S.cond.on;
+  ['circle','rect','free'].forEach(t=>$('s-'+t).setAttribute('aria-pressed',S.surf.type===t||(t==='free'&&S.drawing)));}
+
+// ---------- gráficos ----------
+function prep(c){const w=c.clientWidth,h=c.clientHeight;if(!w)return null;c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.font='11px '+T.mono;return{g,w,h};}
+function charts(){if(!LAST||!$('d-charts').open)return;chartEn();chartSize();chartV();}
+function chartV(){const on=S.show.pot&&S.show.probe&&S.charges.length>0;$('vchart-wrap').hidden=!on;if(!on)return;const C=prep($('ch-v'));if(!C)return;const{g,w,h}=C,p=S.probe;
+  const E=fieldAt(p.x,p.y),Em=Math.hypot(E[0],E[1]);let ux=1,uy=0;if(Em>0){ux=E[0]/Em;uy=E[1]/Em;}
+  const x0=-.25,x1=.25,N=200,xs=[],vs=[];for(let i=0;i<=N;i++){const s=x0+(x1-x0)*i/N;xs.push(s);vs.push(potAt(p.x+ux*s*PXM,p.y+uy*s*PXM));}
+  const srt=[...vs].sort((a,b)=>a-b);let lo=srt[2],hi=srt[N-2];const V0=potAt(p.x,p.y);lo=Math.min(lo,V0);hi=Math.max(hi,V0);if(hi-lo<1e-9){hi+=1;lo-=1;}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+  const L=Math.max(48,g.measureText(fmtV(lo)).width+10,g.measureText(fmtV(hi)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=s=>L+(s-x0)/(x1-x0)*pw,Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph;
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.lineTo(L+pw,Tp+ph);g.stroke();
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(fmtV(hi),L-4,Tp+9);g.fillText(fmtV(lo),L-4,Tp+ph);g.textAlign='center';[-.2,-.1,0,.1,.2].forEach(s=>g.fillText(Math.round(s*100),X(s),h-8));
+  g.textAlign='right';g.fillText('s (cm) a lo largo de E',L+pw,Tp+ph-6);g.textAlign='left';
+  g.save();g.beginPath();g.rect(L,Tp,pw,ph);g.clip();g.strokeStyle=T.pot;g.lineWidth=2;g.beginPath();xs.forEach((s,i)=>{const y=Y(Math.max(lo,Math.min(hi,vs[i])));i?g.lineTo(X(s),y):g.moveTo(X(s),y);});g.stroke();
+  const sl=-Em,sp=.045;g.strokeStyle=T.grad;g.lineWidth=1.8;g.setLineDash([5,4]);g.beginPath();g.moveTo(X(-sp),Y(V0-sl*sp));g.lineTo(X(sp),Y(V0+sl*sp));g.stroke();g.setLineDash([]);
+  g.fillStyle=T.test;g.beginPath();g.arc(X(0),Y(V0),4.5,0,7);g.fill();g.restore();
+  g.fillStyle=T.fg;g.font='500 11px '+T.mono;const lab='pendiente = '+sci(sl,2)+' V/m';g.fillText(lab,Math.min(Math.max(X(0)+8,L+4),L+pw-g.measureText(lab).width),Math.max(Y(V0)-10,Tp+20));}
+function chartEn(){const C=prep($('ch-en'));if(!C)return;const{g,w,h}=C,pr=LAST.F.prof;if(!pr.length)return;
+  let mx=Math.max(...pr.map(q=>Math.abs(q.En)))||1;mx*=1.1;const per=LAST.F.perim;
+  const L=Math.max(48,g.measureText('−'+sci(mx,2)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=s=>L+s/per*pw,Y=v=>Tp+ph/2-v/mx*ph/2;
+  for(const[sgn,col]of[[1,T.out],[-1,T.in]]){g.fillStyle=col;g.globalAlpha=.35;g.beginPath();g.moveTo(X(0),Y(0));
+    pr.forEach(q=>g.lineTo(X(q.s),Y(sgn>0?Math.max(0,q.En):Math.min(0,q.En))));g.lineTo(X(per),Y(0));g.closePath();g.fill();g.globalAlpha=1;}
+  g.strokeStyle=T.fg;g.lineWidth=1.6;g.beginPath();pr.forEach((q,i)=>i?g.lineTo(X(q.s),Y(q.En)):g.moveTo(X(q.s),Y(q.En)));g.stroke();
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(sci(mx/1.1,2),L-4,Y(mx/1.1)+4);g.fillText('0',L-4,Y(0)+4);g.fillText('−'+sci(mx/1.1,2),L-4,Y(-mx/1.1)+4);
+  g.textAlign='center';const st=per>1.2?.4:per>.6?.2:.1;for(let s=0;s<=per+1e-9;s+=st)g.fillText(Math.round(s*100),X(s),h-8);
+  g.textAlign='right';g.fillText('s (cm)',L+pw,h-8);g.textAlign='left';g.fillText('E·n̂ (N/C)',L+4,Tp+10);}
+function chartSize(){const C=prep($('ch-size'));if(!C)return;const{g,w,h}=C,ks=[],ph1=[],en=[];
+  const kmin=.15,kmax=Math.min(3,Math.max(1.5,Math.hypot(W,H)/(2*S.surf.size)));
+  for(let i=0;i<=60;i++){const k=kmin+(kmax-kmin)*i/60,P=polygon(k),Pc=P.filter((_,j)=>j%3===0);ks.push(k);ph1.push(flux(P,false).tot);en.push(enclosed(Pc).tot/E0);}
+  let lo=Math.min(0,...ph1,...en),hi=Math.max(0,...ph1,...en);if(hi-lo<1e-9){hi=1;lo=-1;}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+  const L=Math.max(48,g.measureText(sci(lo,2)).width+10,g.measureText(sci(hi,2)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B;
+  const X=k=>L+(k-kmin)/(kmax-kmin)*pw,Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph;
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();
+  g.strokeStyle=T.enc;g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();ks.forEach((k,i)=>i?g.lineTo(X(k),Y(en[i])):g.moveTo(X(k),Y(en[i])));g.stroke();g.setLineDash([]);
+  g.strokeStyle=T.fg;g.lineWidth=1.6;g.beginPath();ks.forEach((k,i)=>i?g.lineTo(X(k),Y(ph1[i])):g.moveTo(X(k),Y(ph1[i])));g.stroke();
+  g.fillStyle=T.fg;g.beginPath();g.arc(X(1),Y(LAST.F.tot),4.5,0,7);g.fill();
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(sci(hi,2),L-4,Tp+9);g.fillText(sci(lo,2),L-4,Tp+ph);g.fillText('0',L-4,Y(0)+4);
+  g.textAlign='center';[.25,.5,1,1.5,2,2.5,3].filter(k=>k>=kmin&&k<=kmax).forEach(k=>g.fillText('×'+String(k).replace('.',','),X(k),h-8));
+  g.textAlign='left';g.fillText('Φ ('+FU+')',L+4,Tp+10);g.textAlign='right';g.fillText('escala',L+pw,Tp+ph-6);g.textAlign='left';}
+
+// ---------- escenarios ----------
+function add(lam,x,y){const c={lam,x:x??W/2+(Math.random()-.5)*160,y:y??H/2+(Math.random()-.5)*160};S.charges.push(c);S.sel=c;return c;}
+function preset(p){S.charges=[];S.sel=null;const cx=W/2,cy=H/2;S.cond.on=false;S.surf.type='circle';S.surf.free=null;S.drawing=false;
+  if(p==='one'){add(10,cx,cy);S.surf={type:'circle',cx,cy,size:130};S.probe={x:cx+200,y:cy-120};}
+  if(p==='out'){add(10,cx-230,cy);S.surf={type:'circle',cx:cx+40,cy,size:130};S.probe={x:cx+40,y:cy-200};}
+  if(p==='dipole'){add(10,cx-70,cy);add(-10,cx+70,cy);S.surf={type:'rect',cx,cy,size:90};S.probe={x:cx,y:cy-160};}
+  if(p==='many'){add(8,cx-80,cy-50);add(-4,cx+60,cy+60);add(6,cx+260,cy-100);add(-10,cx-290,cy+120);S.surf={type:'circle',cx,cy,size:150};S.probe={x:cx,y:cy-220};}
+  if(p==='induct'){S.cond={on:true,x:cx+60,y:cy,a:70};add(12,cx-140,cy);S.surf={type:'circle',cx:cx+60,cy,size:110};S.probe={x:cx+60,y:cy-180};}
+  $('t-cond').checked=S.cond.on;$('crad').value=S.cond.a;S.sel=S.charges[0]||null;draw();}
+
+// ---------- controles ----------
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>preset(b.dataset.preset));
+const clampOut=c=>{if(!S.cond.on)return;const dx=c.x-S.cond.x,dy=c.y-S.cond.y,d=Math.hypot(dx,dy)||1,m=S.cond.a+14;if(d<m){c.x=S.cond.x+dx/d*m;c.y=S.cond.y+dy/d*m;}};
+$('add-pos').onclick=()=>{if(S.charges.length<8){clampOut(add(10));draw();}};
+$('add-neg').onclick=()=>{if(S.charges.length<8){clampOut(add(-10));draw();}};
+$('lam').oninput=e=>{if(!S.sel)return;let v=parseInt(e.target.value);if(v===0)v=S.sel.lam>0?1:-1;S.sel.lam=v;draw();};
+$('flip').onclick=()=>{if(S.sel){S.sel.lam=-S.sel.lam;draw();}};
+$('del').onclick=()=>{if(S.sel){S.charges.splice(S.charges.indexOf(S.sel),1);S.sel=S.charges[0]||null;draw();}};
+$('s-circle').onclick=()=>{S.drawing=false;S.surf.type='circle';$('banner').hidden=true;stage.classList.remove('drawing');draw();};
+$('s-rect').onclick=()=>{S.drawing=false;S.surf.type='rect';$('banner').hidden=true;stage.classList.remove('drawing');draw();};
+$('s-free').onclick=()=>{S.drawing=true;S.stroke=[];$('banner').hidden=false;stage.classList.add('drawing');readouts();};
+$('size').oninput=e=>{S.surf.size=parseInt(e.target.value);draw();};
+$('t-cond').onchange=e=>{S.cond.on=e.target.checked;if(S.cond.on){S.cond.x=S.cond.x||W/2;S.cond.y=S.cond.y||H/2;S.charges.forEach(clampOut);}draw();};
+$('crad').oninput=e=>{S.cond.a=parseInt(e.target.value);S.charges.forEach(clampOut);draw();};
+[['t-pot','pot'],['t-shade','shade'],['t-gradgrid','gradgrid'],['t-grad','grad'],['t-flux','flux'],['t-enc','enc'],['t-vec','vec'],['t-lines','lines'],['t-induced','induced'],['t-probe','probe'],['t-normals','normals'],['t-tags','tags'],['t-box','box'],['t-grid','grid']]
+  .forEach(([id,k])=>$(id).onchange=e=>{S.show[k]=e.target.checked;draw();});
+$('scale').oninput=e=>{S.scale=2.5*10**parseFloat(e.target.value);$('scale-v').textContent='×'+(S.scale/2.5).toFixed(2).replace('.',',');draw();};
+$('q0flip').onclick=()=>{S.q0s=-S.q0s;$('q0flip').textContent=`q₀ = ${S.q0s>0?'+':'−'}1 nC · invertir signo`;draw();};
+$('d-charts').addEventListener('toggle',()=>charts());
+
+const app=document.querySelector('.app');
+function setPanel(open){app.classList.toggle('collapsed',!open);$('show-panel').hidden=open;try{localStorage.setItem('gauss-panel',open?'1':'0');}catch(e){}}
+$('hide-panel').onclick=()=>setPanel(false);$('show-panel').onclick=()=>setPanel(true);
+try{if(localStorage.getItem('gauss-panel')==='0')setPanel(false);}catch(e){}
+document.querySelectorAll('details').forEach(d=>{const k='gauss-'+d.id;try{const v=localStorage.getItem(k);if(v!==null)d.open=v==='1';}catch(e){}
+  d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(e){}});});
+
+// ---------- arrastre ----------
+function pos(e){const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button'))return;const p=pos(e);stage.setPointerCapture(e.pointerId);
+  if(S.drawing){S.stroke=[[p.x,p.y]];S.drag={kind:'stroke'};return;}
+  if(S.show.probe&&Math.hypot(p.x-S.probe.x,p.y-S.probe.y)<14){S.drag={kind:'probe',dx:S.probe.x-p.x,dy:S.probe.y-p.y};return;}
+  let best=null,bd=24;for(const c of S.charges){const d=Math.hypot(p.x-c.x,p.y-c.y);if(d<bd){bd=d;best=c;}}
+  if(best){S.sel=best;S.drag={kind:'charge',o:best,dx:best.x-p.x,dy:best.y-p.y};draw();return;}
+  const hx=S.surf.cx+handleOffset();if(Math.hypot(p.x-hx,p.y-S.surf.cy)<14){S.drag={kind:'size'};return;}
+  if(inside(polygon(),p.x,p.y)){S.drag={kind:'surf',dx:S.surf.cx-p.x,dy:S.surf.cy-p.y};return;}
+  if(S.cond.on&&inCond(p.x,p.y)){S.drag={kind:'cond',dx:S.cond.x-p.x,dy:S.cond.y-p.y};return;}
+  S.drag=null;});
+stage.addEventListener('pointermove',e=>{if(!S.drag)return;const p=pos(e),d=S.drag,cl=(v,m)=>Math.min(Math.max(v,8),m-8);
+  if(d.kind==='stroke'){const l=S.stroke[S.stroke.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])>3)S.stroke.push([p.x,p.y]);draw();return;}
+  if(d.kind==='probe'){S.probe.x=cl(p.x+d.dx,W);S.probe.y=cl(p.y+d.dy,H);}
+  if(d.kind==='charge'){d.o.x=cl(p.x+d.dx,W);d.o.y=cl(p.y+d.dy,H);clampOut(d.o);}
+  if(d.kind==='size'){const f=handleOffset()/S.surf.size;S.surf.size=Math.max(20,Math.min(420,(p.x-S.surf.cx)/f));$('size').value=Math.round(S.surf.size);}
+  if(d.kind==='surf'){S.surf.cx=p.x+d.dx;S.surf.cy=p.y+d.dy;}
+  if(d.kind==='cond'){S.cond.x=p.x+d.dx;S.cond.y=p.y+d.dy;S.charges.forEach(clampOut);}
+  draw();});
+function endDrag(){if(S.drag&&S.drag.kind==='stroke'){if(S.stroke.length>=12){const pts=resample(S.stroke.concat([S.stroke[0]]),400);
+    let cx=0,cy=0;pts.forEach(p=>{cx+=p[0];cy+=p[1];});cx/=pts.length;cy/=pts.length;const R=Math.max(...pts.map(p=>Math.hypot(p[0]-cx,p[1]-cy)))||1;
+    S.surf={type:'free',cx,cy,size:R,free:pts.map(p=>[(p[0]-cx)/R,(p[1]-cy)/R])};$('size').value=Math.round(R);}
+  S.drawing=false;S.stroke=[];$('banner').hidden=true;stage.classList.remove('drawing');}
+  S.drag=null;draw();}
+stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);const r=stage.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
+new ResizeObserver(resize).observe(stage);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+requestAnimationFrame(()=>{resize();preset('one');});
+[['gsize','size',v=>'×'+(v/1.5).toFixed(2).replace('.',','),x=>1.5*parseFloat(x)],['gmin','min',v=>Math.round(v*100)+' %',x=>parseInt(x)/100],['gw','w',v=>'×'+v.toFixed(2).replace('.',','),parseFloat],['gtxt','txt',v=>'×'+v.toFixed(2).replace('.',','),parseFloat]]
+  .forEach(([id,k,fmt,parse])=>{const el=document.getElementById(id);el.oninput=()=>{GV[k]=parse(el.value);document.getElementById(id+'-v').textContent=fmt(GV[k]);try{dirty=true;}catch(_){}draw();};});
+})();
+</script>
+
+<script>window.MDE_SIM={"id": "1.02", "file": "ley-de-gauss-flujo-electrico", "title": "Inducción, flujo y Ley de Gauss"};
+/* Módulo de reportes, común a todos los simuladores.
+   Dentro del catálogo (iframe) envía el reporte a la página principal;
+   abierto suelto, lo guarda en este navegador. */
+(()=>{
+const SIM=window.MDE_SIM||{id:'',file:'',title:document.title};
+const $=id=>document.getElementById(id);
+const css=`
+#mde-rep-btn{font:inherit;font-size:12.5px;font-weight:500;height:32px;padding:0 10px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#mde-rep-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mde-head-btns{display:flex;gap:6px;flex:none}
+#mde-rep{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#mde-rep[hidden]{display:none!important}
+#mde-rep .box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-family:var(--body);font-size:13.5px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+#mde-rep h2{font-size:16px;margin:0;font-weight:600}
+#mde-rep .sub{color:var(--muted);font-size:12.5px;margin:-6px 0 0}
+#mde-rep label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+#mde-rep select,#mde-rep input[type=text],#mde-rep textarea{font:inherit;font-size:13.5px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px}
+#mde-rep textarea{min-height:110px;resize:vertical}
+#mde-rep .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mde-rep .chk{display:flex;gap:8px;align-items:center;font-size:13px}
+#mde-rep details{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:var(--card)}
+#mde-rep summary{cursor:pointer;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+#mde-rep details pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:8px 0 0;color:var(--fg)}
+#mde-rep .acts{display:flex;gap:8px;justify-content:flex-end}
+#mde-rep .acts button{font:inherit;font-size:13px;padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#mde-rep .acts .ok{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+#mde-rep .msg{font-size:12.5px;color:var(--accent);min-height:1em}
+#mde-rep .msg.warn{color:var(--muted)}
+@media (max-width:480px){#mde-rep .row2{grid-template-columns:1fr}}`;
+const st=document.createElement('style');st.textContent=css;document.head?document.head.appendChild(st):document.body.prepend(st);
+// botón en la cabecera del panel
+const head=document.querySelector('aside .head');
+const btn=document.createElement('button');btn.id='mde-rep-btn';btn.type='button';btn.title='Reportar un problema o dejar un comentario sobre este simulador';btn.innerHTML='<span aria-hidden="true">⚑</span> Reportar';
+if(head){const hide=$('hide-panel');const wrap=document.createElement('div');wrap.className='mde-head-btns';if(hide){hide.replaceWith(wrap);wrap.append(btn,hide);}else{wrap.append(btn);head.append(wrap);}}
+// diálogo
+const dlg=document.createElement('div');dlg.id='mde-rep';dlg.hidden=true;dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','mde-rep-t');
+dlg.innerHTML=`<form class="box" id="mde-rep-form">
+  <h2 id="mde-rep-t">Reportar en este simulador</h2>
+  <p class="sub" id="mde-rep-sim"></p>
+  <div class="row2">
+    <label class="f">Tipo<select id="mde-rep-type"><option>Error</option><option>Algo confuso</option><option>Sugerencia</option><option>Comentario</option></select></label>
+    <label class="f">Tu nombre<input type="text" id="mde-rep-author" maxlength="60" placeholder="Opcional"></label>
+  </div>
+  <label class="f">Qué pasó o qué proponés<textarea id="mde-rep-text" maxlength="4000" required placeholder="Por ejemplo: al mover q₀ cerca del cable la flecha de B desaparece."></textarea></label>
+  <label class="chk"><input type="checkbox" id="mde-rep-img" checked> Adjuntar una imagen del lienzo tal como está ahora</label>
+  <details><summary>Configuración que se guarda con el reporte</summary><pre id="mde-rep-cfg"></pre></details>
+  <p class="msg" id="mde-rep-msg"></p>
+  <div class="acts"><button type="button" id="mde-rep-cancel">Cancelar</button><button type="submit" class="ok" id="mde-rep-save">Guardar reporte</button></div>
+</form>`;
+document.body.appendChild(dlg);
+const clean=s=>(s||'').replace(/\s+/g,' ').trim();
+const labOf=el=>{const l=el.id&&document.querySelector(`label[for="${el.id}"]`);if(!l&&el.tagName==='SELECT'){const p=el.previousElementSibling;if(p&&p.classList.contains('lbl'))return clean(p.textContent);}return clean(l?l.textContent:(el.closest('label')?el.closest('label').textContent:(el.getAttribute('aria-label')||el.id)));};
+const shown=el=>!el.closest('[hidden]');
+function snapshot(){const out=[],sec=(s,items)=>{items=items.filter(Boolean);if(items.length)out.push({s,items});};
+  const aside=document.querySelector('aside')||document;
+  sec('Opciones elegidas',[...aside.querySelectorAll('[aria-pressed="true"]'),...document.querySelectorAll('.toolbar [aria-pressed="true"]')].filter(shown).map(b=>clean(b.textContent)).filter((v,i,a)=>a.indexOf(v)===i));
+  const vals=[...aside.querySelectorAll('select')].filter(s=>shown(s)&&!s.closest('#mde-rep')).map(s=>labOf(s)+': '+clean(s.options[s.selectedIndex]&&s.options[s.selectedIndex].text));
+  aside.querySelectorAll('input[type=range]').forEach(r=>{if(!shown(r))return;const v=$(r.id+'-v');vals.push(labOf(r)+': '+clean(v?v.textContent:r.value));});
+  const q=$('q0flip');if(q)vals.push('Carga de prueba: '+clean(q.textContent).replace(/ · invertir signo$/,''));
+  sec('Valores',vals);
+  const cks=[...aside.querySelectorAll('input[type=checkbox]')].filter(shown);
+  sec('Activado',cks.filter(c=>c.checked).map(labOf));sec('Desactivado',cks.filter(c=>!c.checked).map(labOf));
+  const sb=$('sum-box');if(sb&&!sb.hidden&&clean(sb.innerText))sec('Resumen en el lienzo',sb.innerText.split('\n').map(clean));
+  return out;}
+const cfgText=c=>c.map(x=>x.s+':\n'+x.items.map(i=>'  · '+i).join('\n')).join('\n');
+function shot(){try{const c=$('cv');if(!c||!c.width)return null;const w=Math.min(720,c.width),h=Math.round(c.height*w/c.width),t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d');
+  g.fillStyle=getComputedStyle(document.body).backgroundColor||'#fff';g.fillRect(0,0,w,h);g.drawImage(c,0,0,w,h);let d=t.toDataURL('image/jpeg',.72);if(d.length>180000)d=t.toDataURL('image/jpeg',.45);return d.length>230000?null:d;}catch(e){return null;}}
+let CFG=[];
+function open(){CFG=snapshot();$('mde-rep-sim').textContent=(SIM.id?SIM.id+' · ':'')+(SIM.title||document.title);$('mde-rep-cfg').textContent=cfgText(CFG)||'Sin controles.';
+  try{$('mde-rep-author').value=localStorage.getItem('mde-autor')||'';}catch(e){}
+  $('mde-rep-msg').textContent='';$('mde-rep-msg').className='msg';$('mde-rep-save').disabled=false;dlg.hidden=false;setTimeout(()=>$('mde-rep-text').focus(),30);}
+function close(){dlg.hidden=true;btn.focus();}
+btn.addEventListener('click',open);$('mde-rep-cancel').addEventListener('click',close);
+dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close();});
+function saveLocal(r){try{const k='mde-reportes',a=JSON.parse(localStorage.getItem(k)||'[]');a.push(r);try{localStorage.setItem(k,JSON.stringify(a));}catch(e){r.img=null;a[a.length-1]=r;localStorage.setItem(k,JSON.stringify(a));}return true;}catch(e){return false;}}
+const inFrame=(()=>{try{return window.parent&&window.parent!==window;}catch(e){return true;}})();
+$('mde-rep-form').addEventListener('submit',e=>{e.preventDefault();const text=$('mde-rep-text').value.trim();if(!text){$('mde-rep-text').focus();return;}
+  const author=$('mde-rep-author').value.trim();try{localStorage.setItem('mde-autor',author);}catch(_){}
+  const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),simId:SIM.id,simFile:SIM.file,simTitle:SIM.title||document.title,type:$('mde-rep-type').value,author,text,config:CFG,img:$('mde-rep-img').checked?shot():null,created:new Date().toISOString()};
+  $('mde-rep-save').disabled=true;const msg=$('mde-rep-msg');
+  const done=(t,warn)=>{msg.textContent=t;msg.className='msg'+(warn?' warn':'');$('mde-rep-text').value='';setTimeout(()=>{if(!warn)close();},warn?0:1400);$('mde-rep-save').disabled=false;};
+  if(inFrame){let acked=false;const on=ev=>{if(ev.source!==window.parent||!ev.data||ev.data.type!=='mde-report-ack'||ev.data.id!==r.id)return;acked=true;window.removeEventListener('message',on);
+      done(ev.data.where==='shared'?'Reporte guardado. Ya figura en el catálogo.':'Reporte guardado en este navegador. Figura en el catálogo y en el PDF.');};
+    window.addEventListener('message',on);window.parent.postMessage({type:'mde-report',report:r},'*');
+    setTimeout(()=>{if(acked)return;window.removeEventListener('message',on);saveLocal(r)?done('Guardado en este navegador. Abrí el simulador desde el catálogo para que el reporte llegue al PDF.',true):done('No se pudo guardar el reporte.',true);},4000);}
+  else{saveLocal(r)?done('Guardado en este navegador. Para que entre en el PDF, abrí los simuladores desde el catálogo.',true):done('No se pudo guardar: este navegador no permite guardar datos.',true);}
+});
+window.addEventListener('message',ev=>{if(inFrame&&ev.source===window.parent&&ev.data&&ev.data.type==='mde-open-report')open();});
+})();
+</script>
+</html>

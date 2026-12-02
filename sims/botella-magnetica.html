@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Botella Magnética</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5b6876; --line:#d3dae1; --card:#f3f6f8; --canvas:#f8fafb; --grid:#e3e8ed;
+  --pos:#d23c3c; --neg:#2f6fd0; --field:#33414f; --flines:#6b7a89; --force:#7b3fbf; --test:#d08a00;
+  --pot:#b0457a; --grad:#5f8f00; --dv:#8b5a2b; --metal:#c9d1d9; --accent:#0f7a6c;
+  --bf:#0891b2; --out:#e07a10; --in:#4f46e5; --enc:#0f8a6c; --mass:#7a6a58; --core:#b9c2cc;
+  --ta:rgba(15,138,108,.16); --tb:rgba(224,122,16,.15); --tc:rgba(123,63,191,.12);
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e; --canvas:#0a0f14; --grid:#18212a;
+  --pos:#ff6b6b; --neg:#6ea8ff; --field:#c9d3dc; --flines:#8796a5; --force:#c39bff; --test:#ffc14d;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --metal:#3a4552; --accent:#4fd1bd;
+  --bf:#22d3ee; --out:#ffa94d; --in:#a5b4fc; --enc:#4fd1bd; --mass:#b8a58f; --core:#3b4653;
+  --ta:rgba(79,209,189,.16); --tb:rgba(255,169,77,.14); --tc:rgba(195,155,255,.13); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e; --canvas:#0a0f14; --grid:#18212a;
+  --pos:#ff6b6b; --neg:#6ea8ff; --field:#c9d3dc; --flines:#8796a5; --force:#c39bff; --test:#ffc14d;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --metal:#3a4552; --accent:#4fd1bd;
+  --bf:#22d3ee; --out:#ffa94d; --in:#a5b4fc; --enc:#4fd1bd; --mass:#b8a58f; --core:#3b4653;
+  --ta:rgba(79,209,189,.16); --tb:rgba(255,169,77,.14); --tc:rgba(195,155,255,.13); color-scheme:dark}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;box-sizing:border-box}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;height:100%;min-height:580px}
+.app.collapsed{grid-template-columns:minmax(0,1fr)}
+.app.collapsed aside{display:none}
+@media (max-width:820px){.app{grid-template-columns:1fr;height:auto}.stage{height:64vh;min-height:380px}}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.stage.paint{cursor:crosshair}
+.hint{position:absolute;left:12px;top:10px;font-size:12px;color:var(--muted);pointer-events:none;max-width:62%}
+.show-panel{position:absolute;right:10px;top:10px;font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;z-index:2}
+.sum-box{position:absolute;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-family:var(--mono);font-size:12.5px;line-height:1.6;pointer-events:none;font-variant-numeric:tabular-nums;max-width:60%}
+.toolbar{position:absolute;right:12px;bottom:12px;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px;flex-wrap:wrap;max-width:60%}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-width:0}
+.head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.45;margin:4px 0 0}
+.icon-btn{font:inherit;font-size:16px;line-height:1;width:32px;height:32px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:15px;letter-spacing:0}
+details[open]>summary::after{content:"−"}
+details[open]>summary{margin-bottom:12px}
+summary:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px;display:block}
+.lbl:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.btn{font:inherit;font-size:13px;padding:8px 8px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.btn.wide{width:100%;margin-top:8px}
+.toolbar .btn{padding:6px 10px;border:0;font-size:12.5px}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:500}
+.btn.primary{background:var(--fg);border-color:var(--fg);color:var(--panel);font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.row .top{display:flex;justify-content:space-between;font-size:13px;gap:8px}
+.val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.toggles{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.toggles input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.toggles hr{border:0;border-top:1px dashed var(--line);margin:2px 0;width:100%}
+.sw{display:inline-block;width:14px;height:3px;border-radius:2px;margin-left:auto;flex:none}
+.read{background:var(--card);border-radius:5px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.read h3{font-size:12px;font-weight:600;margin:0}
+.f{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.f b{color:var(--fg);font-weight:500}
+.eq{border-left:3px solid var(--line);padding-left:8px}
+canvas.chart{width:100%;height:160px;display:block;margin-top:4px}
+.clegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+.clegend span{display:inline-flex;gap:5px;align-items:center}
+.ln{width:16px;height:0;border-top:2px solid}
+.bx{width:10px;height:10px;border-radius:2px;display:inline-block}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.note p{margin:0 0 7px}
+.note ol,.note ul{margin:0 0 7px;padding-left:18px}
+.note li{margin-bottom:5px}
+.note b{color:var(--fg);font-weight:600}
+.formula{font-family:var(--mono);color:var(--fg);background:var(--card);padding:6px 8px;border-radius:4px;display:block;margin:4px 0 8px;text-align:center}
+.credit{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11px;line-height:1.5;color:var(--muted)}
+.credit b{color:var(--fg);font-weight:500}
+.credit a{color:var(--accent);font-weight:500}
+.credit p{margin:8px 0 0}
+select{font:inherit;font-size:13px;padding:6px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);width:100%}
+</style>
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <button class="show-panel" id="show-panel" hidden>Panel ⟨</button>
+    <div class="hint" id="hint"></div>
+    <div class="sum-box" id="sum-box"></div>
+
+  </div>
+  <aside>
+    <div class="head">
+      <div>
+        <h1>Botella Magnética</h1>
+        <p class="sub">Extra: dos bobinas coaxiales atrapan una carga que rebota entre ellas. Momento magnético, fuerza espejo y cono de pérdida.</p>
+      </div>
+      <button class="icon-btn" id="hide-panel" aria-label="Ocultar panel" title="Ocultar panel">⟩</button>
+    </div>
+
+    <details id="d-config" open>
+      <summary>Configuración</summary>
+      <span class="lbl">Bobinas</span>
+      <div class="row"><div class="top"><label for="ni">Corriente de cada bobina N·I</label><span class="val" id="ni-v"></span></div><input type="range" id="ni" min="3" max="5" step="0.05" value="4.3"></div>
+      <button class="btn wide" id="flip">Invertir el sentido de la corriente</button>
+      <div class="row"><div class="top"><label for="sep">Separación entre bobinas</label><span class="val" id="sep-v"></span></div><input type="range" id="sep" min="160" max="700" step="10" value="420"></div>
+      <div class="row"><div class="top"><label for="rad">Radio de las bobinas</label><span class="val" id="rad-v"></span></div><input type="range" id="rad" min="40" max="200" step="5" value="100"></div>
+      <div class="row"><div class="top"><label for="asym">Corriente de la bobina derecha (relativa)</label><span class="val" id="asym-v"></span></div><input type="range" id="asym" min="0.3" max="1.5" step="0.05" value="1"></div>
+      <span class="lbl">Partícula q₀ (m = 1 ng)</span>
+      <div class="row"><div class="top"><label for="spd">Rapidez</label><span class="val" id="spd-v"></span></div><input type="range" id="spd" min="0.05" max="1" step="0.01" value="0.25"></div>
+      <div class="row"><div class="top"><label for="pitch">Ángulo de paso α (entre v y B)</label><span class="val" id="pitch-v"></span></div><input type="range" id="pitch" min="1" max="89" step="1" value="50"></div>
+      <span class="lbl">Animación</span>
+      <div class="grid3">
+        <button class="btn primary" id="go">Pausa</button>
+        <button class="btn" id="reset">Reiniciar</button>
+        <button class="btn" id="beam">Lanzar haz</button>
+      </div>
+      <div class="row"><div class="top"><label for="tsp">Velocidad de la animación</label><span class="val" id="tsp-v"></span></div><input type="range" id="tsp" min="-1" max="1" step="0.05" value="0"></div>
+      <button class="btn wide" id="q0flip">q₀ = +1 nC · invertir signo</button>
+    </details>
+
+    <details id="d-show" open>
+      <summary>Mostrar</summary>
+      <div class="toggles">
+        <label><input type="checkbox" data-show="trail" checked> Trayectoria (vista de costado) <span class="sw" style="background:var(--test)"></span></label>
+        <label><input type="checkbox" data-show="endv" checked> Vista desde el eje (recuadro)</label>
+        <label><input type="checkbox" data-show="cone" checked> Zona de espejo: donde rebota la partícula <span class="sw" style="background:var(--out)"></span></label>
+        <label><input type="checkbox" data-show="vel" checked> Velocidad v y sus componentes v∥ y v⊥ <span class="sw" style="background:var(--fg)"></span></label>
+        <hr>
+        <label><input type="checkbox" data-show="vec" checked> Vectores de campo B <span class="sw" style="background:var(--bf)"></span></label>
+        <label><input type="checkbox" data-show="lines" checked> Líneas de campo B <span class="sw" style="background:var(--flines)"></span></label>
+        <label><input type="checkbox" data-show="pot" checked> Potencial vector A_φ: contornos y gráfico <span class="sw" style="background:var(--pot)"></span></label>
+        <label><input type="checkbox" data-show="shade"> Sombrear el potencial A_φ (+ rojo, − azul)</label>
+        <label><input type="checkbox" data-show="gradgrid"> Gradiente ∇|B| en todo el plano (fuerza espejo) <span class="sw" style="background:var(--grad)"></span></label>
+        <label><input type="checkbox" data-show="grad"> Gradiente ∇|B| en q₀, con la fuerza espejo</label>
+        <label><input type="checkbox" data-show="force" checked> Fuerza de Lorentz F = q₀·v × B <span class="sw" style="background:var(--force)"></span></label>
+        <label><input type="checkbox" data-show="test" checked> Partícula (carga de prueba q₀) <span class="sw" style="background:var(--test)"></span></label>
+        <label><input type="checkbox" data-show="tags" checked> Etiquetas con valores</label>
+        <label><input type="checkbox" data-show="sum" checked> Resumen sobre el lienzo</label>
+        <label><input type="checkbox" data-show="grid"> Cuadrícula (cada 5 cm)</label>
+      </div>
+      <span class="lbl">Aspecto de los vectores y textos</span>
+      <div class="row">
+        <div class="top"><label for="scale">Escala de las flechas</label><span class="val" id="scale-v">×1,00</span></div>
+        <input type="range" id="scale" min="-1" max="2" step="0.05" value="0">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gsize">Tamaño de los vectores de la grilla</label><span class="val" id="gsize-v">×1,00</span></div>
+        <input type="range" id="gsize" min="0.3" max="3" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gmin">Intensidad de los vectores de la grilla</label><span class="val" id="gmin-v">10 %</span></div>
+        <input type="range" id="gmin" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gw">Grosor de los vectores</label><span class="val" id="gw-v">×1,00</span></div>
+        <input type="range" id="gw" min="0.6" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gtxt">Tamaño del texto en el lienzo</label><span class="val" id="gtxt-v">×1,20</span></div>
+        <input type="range" id="gtxt" min="0.8" max="2" step="0.05" value="1.2">
+      </div>
+    </details>
+
+    <details id="d-read" open>
+      <summary>Ecuaciones en vivo</summary>
+      <div class="read" aria-live="off">
+        <div id="r-bot"></div>
+        <div id="r-par"></div>
+        <div id="r-test"></div>
+      </div>
+    </details>
+
+    <details id="d-charts" open>
+      <summary>Gráficos</summary>
+      <span class="lbl">|B| sobre el eje y punto de rebote de la partícula</span>
+      <canvas class="chart" id="ch-b"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--bf)"></i>|B| en el eje</span><span><i class="ln" style="border-color:var(--out);border-top-style:dashed"></i>B_espejo = B₀/sen²α₀</span></div>
+      <span class="lbl">Componentes de la velocidad en el tiempo</span>
+      <canvas class="chart" id="ch-v"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--fg)"></i>v∥</span><span><i class="ln" style="border-color:var(--force)"></i>v⊥</span><span><i class="ln" style="border-color:var(--muted);border-top-style:dashed"></i>|v| (constante)</span></div>
+      <span class="lbl">Momento magnético μ = m·v⊥²/(2B) en el tiempo</span>
+      <canvas class="chart" id="ch-mu"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--test)"></i>μ (invariante adiabático)</span></div>
+      <span class="lbl">Potencial vector A_φ sobre la vertical de q₀</span>
+      <canvas class="chart" id="ch-a"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--pot)"></i>A_φ</span><span><i class="ln" style="border-color:var(--grad)"></i>Tangente en q₀</span></div>
+    </details>
+
+    <details id="d-theory">
+      <summary>Teoría y experimentos</summary>
+      <div class="note">
+        <p><b>Botella magnética.</b> Dos bobinas coaxiales con la corriente en el mismo sentido crean un campo débil en el medio y fuerte cerca de cada bobina. Una carga que gira alrededor de las líneas de campo puede quedar atrapada, rebotando de un extremo al otro.</p>
+        <p><b>El momento magnético se conserva.</b> Una carga que gira es una espira de corriente con momento μ = m·v⊥²/(2B). Si B cambia despacio comparado con un giro, μ se mantiene casi constante (invariante adiabático). Como B no hace trabajo, |v| tampoco cambia. Cuando la partícula entra en una zona de B más fuerte, v⊥ tiene que crecer y v∥ achicarse.</p>
+        <p><b>Fuerza espejo.</b> Las líneas de campo convergen hacia las bobinas. La fuerza de Lorentz sobre la carga que gira tiene una componente que la empuja hacia donde B es más débil:</p>
+        <span class="formula">F∥ = −μ · ∂B/∂s</span>
+        <p><b>Punto de rebote.</b> La partícula se frena hasta v∥ = 0 donde B = B₀/sen²α₀, con α₀ el ángulo de paso y B₀ el campo en el punto donde se lanza.</p>
+        <p><b>Cono de pérdida.</b> Si ese valor supera al B máximo de la bobina, la partícula se escapa. Escapan las que cumplen</p>
+        <span class="formula">sen α₀ &lt; √(B_mín / B_máx) = 1/√R</span>
+        <p>Aquí R es la razón de espejo y α₀ se mide en el mínimo de B. Las partículas que viajan casi paralelas al eje se pierden.</p>
+        <p><b>Lanzada en otro punto.</b> Si q₀ sale de un lugar con B₀ &gt; B_mín (por ejemplo cerca de una bobina), el criterio es el mismo pero con su propio campo: escapa si sen²α₀ &lt; B₀/B_máx, donde B_máx es el pico más bajo de su línea de campo. Ese cono local es más ancho que el del centro. El resumen y el detalle usan este criterio para q₀ y muestran aparte el cono del eje como referencia.</p>
+        <p><b>En la naturaleza.</b> El campo de la Tierra es una botella enorme: los cinturones de Van Allen son partículas que rebotan entre los polos (mirá el extra "Magnetosfera"). En el laboratorio, los espejos magnéticos se usaron para confinar plasma en fusión.</p>
+        <p><b>Cómo se calcula.</b> El campo de cada bobina es el de una espira circular exacta (integrales elípticas). La trayectoria se integra con el método de Boris, que conserva |v| cuando solo hay campo magnético.</p>
+        <p><b>Experimentos para probar</b></p>
+        <ol>
+          <li>Bajá α hasta que la partícula escape: comparalo con el ángulo del cono de pérdida que dan las ecuaciones.</li>
+          <li>"Lanzar haz": salen partículas con ángulos de paso de 5° a 85°; las de α chico escapan (naranja).</li>
+          <li>Acercá las bobinas: R baja, el cono de pérdida se abre y escapan más.</li>
+          <li>Mirá el gráfico de μ: queda casi constante mientras v∥ y v⊥ se intercambian.</li>
+          <li>Hacé más débil la bobina derecha: las partículas se escapan por ese lado.</li>
+          <li>Invertí q₀: gira al revés alrededor del eje, pero rebota igual.</li>
+        </ol>
+        <p><b>Código de colores.</b> <b style="color:var(--bf)">B</b> · bobinas <b style="color:var(--pos)">⊙</b>/<b style="color:var(--neg)">⊗</b> en corte · <b style="color:var(--force)">F</b> · <b style="color:var(--grad)">∇|B|</b> · <b style="color:var(--pot)">A_φ</b> · <b style="color:var(--out)">zona de espejo y partículas que escapan</b> · trayectoria en amarillo como q₀.</p>
+      </div>
+    </details>
+
+    <footer class="credit">Simulación creada por <b>María del Mar Serra</b><br>UTN · Facultad Regional Tucumán · Generada con Claude
+      <p>Para explorar más: <a href="https://phet.colorado.edu/es/simulations/magnets-and-electromagnets" target="_blank" rel="noopener">«Imanes y electroimanes»</a> · <a href="https://phet.colorado.edu/es/simulations/faradays-electromagnetic-lab" target="_blank" rel="noopener">«Laboratorio de Faraday»</a> de <a href="https://phet.colorado.edu/es/" target="_blank" rel="noopener">PhET Interactive Simulations</a>, University of Colorado Boulder. Este simulador es independiente: no está afiliado ni respaldado por PhET.</p>
+      <p><b>Aviso.</b> Simulador hecho con fines educativos. Usa aproximaciones numéricas y simplificaciones, y puede contener errores o incongruencias. No reemplaza a la bibliografía de la cátedra ni a las simulaciones originales.</p>
+    </footer>
+  </aside>
+</div>
+
+<script>
+(()=>{
+const PFX='bot-';
+
+var GV={size:1.5,min:.1,w:1,txt:1.2};
+const $=id=>document.getElementById(id);
+const cv=$('cv'),stage=$('stage');let ctx=cv.getContext('2d');
+// capa en caché: dibuja fn en un lienzo aparte y lo reutiliza mientras la clave no cambie
+const _layers={};function cachedLayer(name,key,fn){let L=_layers[name];const k=key+'|'+W+'|'+H+'|'+dpr+'|'+T.canvas+'|'+JSON.stringify(GV);if(!L||L.k!==k){if(!L){L=_layers[name]={c:document.createElement('canvas')};}L.c.width=Math.max(1,W*dpr);L.c.height=Math.max(1,H*dpr);const g=L.c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const old=ctx;ctx=g;try{fn();}finally{ctx=old;}L.k=k;}ctx.drawImage(L.c,0,0,W,H);}
+const MU0=4e-7*Math.PI,E0=8.854e-12,KC=8.9875e9,GN=6.674e-11,PXM=1000,Q0=1e-9;
+let W=0,H=0,dpr=1,T={},rfr=0;
+function q0Glyph(x,y,s){const r=10;ctx.fillStyle=T.card;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle=T.test;ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+  ctx.strokeStyle=s>0?T.pos:T.neg;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x-4.5,y);ctx.lineTo(x+4.5,y);if(s>0){ctx.moveTo(x,y-4.5);ctx.lineTo(x,y+4.5);}ctx.stroke();}
+const q0txt=()=>'q₀ = '+(S.q0s>0?'+':'−')+'1 nC';
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+const supE=e=>String(e).split('').map(c=>SUP[c]).join('');
+const mn=s=>s.replace(/^-/,'−');
+function sci(v,d=3){if(!isFinite(v))return'–';if(Math.abs(v)<1e-40)return'0';const e=Math.floor(Math.log10(Math.abs(v)));
+  if(e>=-2&&e<=3)return mn(v.toFixed(Math.max(0,d-1-e)).replace('.',','));let ee=e,str=(v/10**ee).toFixed(d-1);if(Math.abs(parseFloat(str))>=10){ee++;str=(v/10**ee).toFixed(d-1);}
+  return mn(str.replace('.',','))+' × 10'+supE(ee);}
+const fu=(v,u,d)=>sci(v,d)+' '+u;
+const dec=(v,n=2)=>mn(v.toFixed(n).replace('.',','));
+const cm=px=>dec(px/10,1)+' cm';
+function tokens(){const s=getComputedStyle(document.documentElement);['canvas','grid','fg','muted','line','card','pos','neg','field','flines','force','test','pot','grad','dv','metal','bf','out','in','enc','mass','core','ta','tb','tc','accent'].forEach(k=>T[k]=s.getPropertyValue('--'+k).trim());T.mono=s.getPropertyValue('--mono');}
+const F=(sz,w='')=>(w?w+' ':'')+(sz*GV.txt).toFixed(1)+'px '+T.mono;
+function arrow(x,y,dx,dy,col,w=2,dash){const L=Math.hypot(dx,dy);if(L<2)return;w*=GV.w;const ux=dx/L,uy=dy/L,h=Math.min(10,4+L*.25)*Math.sqrt(GV.w);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx-ux*h*.8,y+dy-uy*h*.8);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx-ux*h-uy*h*.5,y+dy-uy*h+ux*h*.5);ctx.lineTo(x+dx-ux*h+uy*h*.5,y+dy-uy*h-ux*h*.5);ctx.closePath();ctx.fill();}
+function cap(dx,dy,max=420){const L=Math.hypot(dx,dy);return L>max?[dx*max/L,dy*max/L]:[dx,dy];}
+// símbolo ⊙ (sale) / ⊗ (entra)
+function sym(x,y,r,col,out,lw){ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=(lw||1.6)*GV.w;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+  if(out){ctx.beginPath();ctx.arc(x,y,Math.max(1.3,r*.3),0,7);ctx.fill();}else{const d=r*.6;ctx.beginPath();ctx.moveTo(x-d,y-d);ctx.lineTo(x+d,y+d);ctx.moveTo(x+d,y-d);ctx.lineTo(x-d,y+d);ctx.stroke();}}
+// cable perpendicular a la pantalla: rojo y ⊙ si I > 0 (sale), azul y ⊗ si I < 0 (entra)
+function wireGlyph(x,y,I,sel,r=13){const col=I>=0?T.pos:T.neg;ctx.fillStyle=T.card;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();sym(x,y,r,col,I>=0,2.4);
+  if(sel){ctx.strokeStyle=T.accent;ctx.lineWidth=2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(x,y,r+5,0,7);ctx.stroke();ctx.setLineDash([]);}}
+let TAGS=[];function tag(x,y,ux,uy,text,col){TAGS.push({x,y,ux,uy,text,col});}
+function drawTags(){if(!S.show.tags){TAGS=[];return;}ctx.font=F(11.5,'500');const placed=[];
+  for(const t of TAGS){const w=ctx.measureText(t.text).width+12,h=Math.round(20*GV.txt);let bx=t.x+t.ux*(w/2+10)-w/2,by=t.y+t.uy*(h/2+10)-h/2;
+    bx=Math.min(Math.max(bx,4),W-w-4);by=Math.min(Math.max(by,4),H-h-4);for(const p of placed)if(bx<p.x+p.w&&bx+w>p.x&&by<p.y+p.h&&by+h>p.y)by=p.y+p.h+3;placed.push({x:bx,y:by,w,h});
+    ctx.fillStyle=T.card;ctx.strokeStyle=t.col;ctx.lineWidth=1.2;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,10);else ctx.rect(bx,by,w,h);ctx.fill();ctx.stroke();
+    ctx.fillStyle=T.fg;ctx.textBaseline='middle';ctx.fillText(t.text,bx+6,by+h/2+.5);ctx.textBaseline='alphabetic';}TAGS=[];}
+function rgba(c,a){if(c.startsWith('rgb'))return c.replace(/rgba?\(([^)]+)\)/,(m,p)=>{const q=p.split(',').slice(0,3);return`rgba(${q.join(',')},${a})`;});let hex=c.replace('#','');if(hex.length===3)hex=hex.split('').map(x=>x+x).join('');const n=parseInt(hex,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function label(x,y,t,col,sz=12,al='left'){ctx.font=F(sz,'600');ctx.textAlign=al;ctx.fillStyle=col;ctx.fillText(t,x,y);ctx.textAlign='left';}
+// vectores de la grilla: largo fijo, intensidad según el módulo
+function gridVec(fn,col,ref,o={}){const sp=o.sp||40,off=o.off!==undefined?o.off:sp/2,L=15*GV.size;
+  for(let y=off;y<H;y+=sp)for(let x=off;x<W;x+=sp){if(o.skip&&o.skip(x,y))continue;const v=fn(x,y);if(!v)continue;const vx=v[0],vy=v[1],m=Math.hypot(vx,vy);if(!(m>ref*1e-3))continue;
+    ctx.globalAlpha=Math.min(1,Math.max(GV.min,.15+.85*Math.sqrt(m/ref)));arrow(x-vx/m*L/2,y-vy/m*L/2,vx/m*L,vy/m*L,col,1.4);}ctx.globalAlpha=1;}
+// componente perpendicular a la pantalla en la grilla: ⊙ / ⊗
+function gridSym(fn,col,ref,o={}){const sp=o.sp||40,off=o.off!==undefined?o.off:sp/2;
+  for(let y=off;y<H;y+=sp)for(let x=off;x<W;x+=sp){if(o.skip&&o.skip(x,y))continue;const v=fn(x,y);if(!isFinite(v)||Math.abs(v)<ref*1e-3)continue;const a=Math.min(1,Math.abs(v)/ref);
+    ctx.globalAlpha=Math.min(1,Math.max(GV.min,.15+.85*Math.sqrt(a)));sym(x,y,(2.5+3.5*Math.sqrt(a))*GV.size,col,v>0,1.3);}ctx.globalAlpha=1;}
+// campo escalar muestreado en grilla (vértices cada cs px)
+function sampleGrid(fn,cs=8){const nx=Math.ceil(W/cs)+1,ny=Math.ceil(H/cs)+1,a=new Float64Array(nx*ny);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)a[j*nx+i]=fn(i*cs,j*cs);return{a,nx,ny,cs};}
+function robust(G,p=.01){const v=Array.from(G.a).filter(isFinite).sort((a,b)=>a-b);if(!v.length)return[0,0];return[v[Math.floor(v.length*p)],v[Math.floor(v.length*(1-p))-1]];}
+function niceStep(x){if(!(x>0))return 1;const e=10**Math.floor(Math.log10(x)),m=x/e;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*e;}
+function mkLevels(lo,hi,n=12,skip0=false){const st=niceStep((hi-lo)/n||1),L=[];for(let v=Math.ceil(lo/st)*st;v<=hi+1e-12*Math.abs(hi);v+=st){if(skip0&&Math.abs(v)<st*1e-6)continue;L.push(Math.abs(v)<st*1e-6?0:v);}return L;}
+function shadeG(G,ref,cA,cB){if(!(ref>0))return;const cs=G.cs;for(let j=0;j<G.ny-1;j++)for(let i=0;i<G.nx-1;i++){const v=(G.a[j*G.nx+i]+G.a[j*G.nx+i+1]+G.a[(j+1)*G.nx+i]+G.a[(j+1)*G.nx+i+1])/4;if(!isFinite(v)||Math.abs(v)<ref*.01)continue;
+  ctx.fillStyle=rgba(v>0?(cA||T.pos):(cB||T.neg),Math.min(1,Math.abs(v)/ref)*.3);ctx.fillRect(i*cs,j*cs,cs,cs);}}
+const MS=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],[[3,0],[2,1]],[[0,2]],[[3,0]],[[3,0]],[[0,2]],[[0,1],[3,2]],[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
+let LABS=[];
+function contourG(G,levels,st,lab,avoid){if(lab)LABS=[];const cs=G.cs,a=G.a,nx=G.nx;ctx.lineWidth=st.w*GV.w;ctx.font=F(11);
+  for(const L of levels){ctx.strokeStyle=st.col;ctx.globalAlpha=st.a||1;ctx.setLineDash(st.dash||[]);ctx.beginPath();let best=null;
+    for(let j=0;j<G.ny-1;j++)for(let i=0;i<nx-1;i++){const v0=a[j*nx+i],v1=a[j*nx+i+1],v2=a[(j+1)*nx+i+1],v3=a[(j+1)*nx+i];if(!(isFinite(v0)&&isFinite(v1)&&isFinite(v2)&&isFinite(v3)))continue;
+      const k=(v0>L)<<3|(v1>L)<<2|(v2>L)<<1|(v3>L);if(!k||k===15)continue;const x0=i*cs,y0=j*cs,f=(p,q)=>(L-p)/(q-p);
+      const P=e=>e===0?[x0+cs*f(v0,v1),y0]:e===1?[x0+cs,y0+cs*f(v1,v2)]:e===2?[x0+cs*f(v3,v2),y0+cs]:[x0,y0+cs*f(v0,v3)];
+      for(const[e1,e2]of MS[k]){const p=P(e1),q=P(e2);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);if(st.collect)st.collect.push([(p[0]+q[0])/2,(p[1]+q[1])/2]);
+        if(lab){const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;if(mx<W-110&&mx>20&&my>40&&my<H-70&&!(avoid||[]).some(z=>Math.hypot(mx-z[0],my-z[1])<z[2])&&!LABS.some(z=>Math.abs(mx-z[0])<120&&Math.abs(my-z[1])<22)&&(!best||mx+(my%97)*.3>best[0]+(best[1]%97)*.3))best=[mx,my];}}}
+    ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+    if(best){LABS.push(best);const t=lab(L),w=ctx.measureText(t).width+6;ctx.fillStyle=T.canvas;ctx.fillRect(best[0]+3,best[1]-8*GV.txt,w,15*GV.txt);ctx.fillStyle=st.col;ctx.fillText(t,best[0]+6,best[1]+4);}}}
+// línea de campo: sigue fn desde (x,y); devuelve los puntos
+function trace(x,y,fn,dir,o={}){const pts=[[x,y]],x0=x,y0=y,step=o.step||3,n=o.n||900;for(let s=0;s<n;s++){const v=fn(x,y);if(!v)break;const m=Math.hypot(v[0],v[1]);if(!(m>1e-30))break;
+  x+=v[0]/m*step*dir;y+=v[1]/m*step*dir;pts.push([x,y]);if(x<-5||y<-5||x>W+5||y>H+5)break;if(o.stop&&o.stop(x,y))break;if(s>25&&Math.hypot(x-x0,y-y0)<step*1.2){pts.push([x0,y0]);break;}}return pts;}
+function strokeLine(pts,col,w=1.1,arrows=true){if(pts.length<2)return;ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w*GV.w;ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(const p of pts)ctx.lineTo(p[0],p[1]);ctx.stroke();
+  if(!arrows)return;let acc=0;for(let i=1;i<pts.length;i++){acc+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);if(acc>110){acc=0;const dx=pts[i][0]-pts[i-1][0],dy=pts[i][1]-pts[i-1][1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,h=6,x=pts[i][0],y=pts[i][1];
+    ctx.beginPath();ctx.moveTo(x+ux*h*.6,y+uy*h*.6);ctx.lineTo(x-ux*h*.6-uy*h*.5,y-uy*h*.6+ux*h*.5);ctx.lineTo(x-ux*h*.6+uy*h*.5,y-uy*h*.6-ux*h*.5);ctx.closePath();ctx.fill();}}}
+function drawGrid(){if(!S.show.grid)return;ctx.strokeStyle=T.grid;ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<W;x+=50){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,H);}for(let y=0;y<H;y+=50){ctx.moveTo(0,y+.5);ctx.lineTo(W,y+.5);}ctx.stroke();
+  ctx.fillStyle=T.muted;ctx.font=F(10);ctx.fillText('5 cm',54,H-6);}
+// producto vectorial con coordenadas de pantalla (x a la derecha, y hacia abajo, z saliendo de la pantalla)
+function crossC(a,b){const A=[a[0],-a[1],a[2]],B=[b[0],-b[1],b[2]],c=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]];return[c[0],-c[1],c[2]];}
+// gráficos
+function prep(c){const w=c.clientWidth,h=c.clientHeight;if(!w)return null;c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.font='11px '+T.mono;return{g,w,h};}
+function lineChart(id,o){const el=$(id);if(!el)return;const C=prep(el);if(!C)return;const{g,w,h}=C,tr=o.logY?(v=>Math.log10(Math.max(Math.abs(v),1e-300))):(v=>v);
+  let xs=[],ys=[];o.series.forEach(s=>(s.pts||[]).forEach(p=>{if(isFinite(p[0])&&isFinite(p[1])){xs.push(p[0]);ys.push(tr(p[1]));}}));(o.hl||[]).forEach(l=>isFinite(l.y)&&ys.push(tr(l.y)));
+  if(!xs.length){g.fillStyle=T.muted;g.fillText(o.empty||'Sin datos todavía',10,22);return;}
+  let x0=o.x0!==undefined?o.x0:Math.min(...xs),x1=o.x1!==undefined?o.x1:Math.max(...xs),lo=Math.min(...ys),hi=Math.max(...ys);
+  if(!o.logY&&o.zero!==false){lo=Math.min(lo,0);hi=Math.max(hi,0);}if(o.ylo!==undefined)lo=o.ylo;if(o.yhi!==undefined)hi=o.yhi;if(o.clip){lo=Math.max(lo,-o.clip);hi=Math.min(hi,o.clip);}
+  if(hi-lo<1e-30*Math.max(1,Math.abs(hi))){hi+=Math.abs(hi)*.1+1e-30;lo-=Math.abs(lo)*.1+1e-30;}if(o.logY){lo=Math.floor(lo);hi=Math.ceil(hi);if(hi===lo)hi++;}else{const pad=(hi-lo)*.08;if(lo<0||o.zero===false)lo-=pad;if(hi>0||o.zero===false)hi+=pad;}
+  if(x1-x0<1e-30){x1=x0+1;}const yf=o.logY?(v=>'10'+supE(Math.round(v))):(o.yfmt||(v=>sci(v,2)));
+  const L=Math.max(40,g.measureText(yf(lo)).width+10,g.measureText(yf(hi)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=x=>L+(x-x0)/(x1-x0)*pw,Y=v=>Tp+ph-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo)*ph;
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.lineTo(L+pw,Tp+ph);if(!o.logY&&lo<0&&hi>0){g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));}g.stroke();
+  (o.bands||[]).forEach(b=>{g.fillStyle=b.col;g.fillRect(X(Math.max(x0,b.a)),Tp,X(Math.min(x1,b.b))-X(Math.max(x0,b.a)),ph);});
+  (o.hl||[]).forEach(l=>{if(!isFinite(l.y))return;g.strokeStyle=l.col;g.lineWidth=1.4;g.setLineDash(l.dash||[5,4]);g.beginPath();g.moveTo(L,Y(tr(l.y)));g.lineTo(L+pw,Y(tr(l.y)));g.stroke();g.setLineDash([]);});
+  (o.vl||[]).forEach(l=>{if(!isFinite(l.x))return;g.strokeStyle=l.col;g.lineWidth=1.2;g.setLineDash(l.dash||[3,3]);g.beginPath();g.moveTo(X(l.x),Tp);g.lineTo(X(l.x),Tp+ph);g.stroke();g.setLineDash([]);if(l.t){g.fillStyle=l.col;g.fillText(l.t,Math.min(X(l.x)+3,L+pw-g.measureText(l.t).width),Tp+10);}});
+  o.series.forEach(s=>{if(!s.pts||!s.pts.length)return;g.strokeStyle=s.col;g.fillStyle=s.col;g.lineWidth=s.w||1.8;g.setLineDash(s.dash||[]);
+    if(s.dots){s.pts.forEach(p=>{if(isFinite(p[1])){g.beginPath();g.arc(X(p[0]),Y(tr(p[1])),s.r||2.5,0,7);g.fill();}});}else{g.beginPath();let pen=false;s.pts.forEach(p=>{if(!isFinite(p[1])||!isFinite(p[0])){pen=false;return;}const px=X(p[0]),py=Y(tr(p[1]));pen?g.lineTo(px,py):g.moveTo(px,py);pen=true;});g.stroke();}g.setLineDash([]);});
+  if(o.tan&&isFinite(o.tan.y)){const t=o.tan,dx=(x1-x0)*.15;g.strokeStyle=T.grad;g.lineWidth=2;g.beginPath();g.moveTo(X(t.x-dx),Y(t.y-t.m*dx));g.lineTo(X(t.x+dx),Y(t.y+t.m*dx));g.stroke();}
+  (o.pts||[]).forEach(p=>{if(!isFinite(p.y))return;g.fillStyle=p.col;g.beginPath();g.arc(X(p.x),Y(tr(p.y)),p.r||4,0,7);g.fill();});
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(yf(hi),L-4,Tp+9);g.fillText(yf(lo),L-4,Tp+ph);if(!o.logY&&lo<0&&hi>0&&Y(0)>Tp+16&&Y(0)<Tp+ph-12)g.fillText('0',L-4,Y(0)+4);
+  g.textAlign='center';const xf=o.xfmt||(v=>dec(v,Math.abs(niceStep((x1-x0)/5))<1?1:0));const st=niceStep((x1-x0)/5);for(let x=Math.ceil(x0/st)*st;x<=x1+1e-9;x+=st)g.fillText(xf(x),X(x),h-8);
+  g.textAlign='right';if(o.xl)g.fillText(o.xl,L+pw,Tp+ph-6);g.textAlign='left';if(o.yl)g.fillText(o.yl,L+4,Tp+10);}
+
+
+const S={show:{},scale:2.5,q0s:1,test:{x:0,y:0},NI:2e4,sep:420,a:100,asym:1,v:.25,pitch:50,tsp:1,run:true,drag:null};
+const QM=1e-9/1e-12;               // q/m de q₀ (C/kg)
+let PS=[],HIST=[],T0=0,OUT='';
+// ---- integrales elípticas completas por AGM ----
+function KE(m){let a=1,b=Math.sqrt(1-m),c=Math.sqrt(m),s=.5*c*c,p=1;for(let i=0;i<20&&Math.abs(c)>1e-15;i++){const an=(a+b)/2;c=(a-b)/2;b=Math.sqrt(a*b);a=an;p*=2;s+=p*c*c/2;}const K=Math.PI/(2*a);return[K,K*(1-s)];}
+// campo de una espira de radio a (m) y corriente I en z=z0, en el punto (z, ρ) → [Bz, Bρ]
+function loopB(I,a,z,rho){const C=MU0*I/Math.PI,r2=a*a+rho*rho+z*z,al2=Math.max(r2-2*a*rho,1e-12),be2=r2+2*a*rho,be=Math.sqrt(be2),k2=1-al2/be2,[K,E]=KE(Math.min(k2,1-1e-12));
+  const Bz=C/(2*al2*be)*((a*a-rho*rho-z*z)*E+al2*K);const Br=rho<1e-9?0:C*z/(2*al2*be*rho)*((a*a+rho*rho+z*z)*E-al2*K);return[Bz,Br];}
+function loopA(I,a,z,rho){if(rho<1e-9)return 0;const k2=4*a*rho/((a+rho)**2+z*z),[K,E]=KE(Math.min(k2,1-1e-12)),k=Math.sqrt(k2);return MU0*I/(Math.PI*k)*Math.sqrt(a/rho)*((1-k2/2)*K-E);}
+const cx=()=>W/2,cy=()=>H/2;
+const coils=()=>[{x:-S.sep/2,I:S.NI},{x:S.sep/2,I:S.NI*S.asym}];
+// campo en 3D, coordenadas físicas (m): X a lo largo del eje, Y hacia arriba, Z saliendo de la pantalla
+function B3(X,Y,Z){const rho=Math.hypot(Y,Z);let bx=0,br=0;for(const c of coils()){const[bz,b]=loopB(c.I,S.a/PXM,X-c.x/PXM,rho);bx+=bz;br+=b;}return rho<1e-12?[bx,0,0]:[bx,br*Y/rho,br*Z/rho];}
+const toM=(x,y)=>[(x-cx())/PXM,-(y-cy())/PXM];
+function Bpx(x,y){const[X,Y]=toM(x,y),b=B3(X,Y,0);return[b[0],-b[1]];}
+function Bmag(x,y){const b=Bpx(x,y);return Math.hypot(b[0],b[1]);}
+function Aphi(x,y){const[X,Y]=toM(x,y);let a=0;for(const c of coils())a+=loopA(c.I,S.a/PXM,X-c.x/PXM,Math.abs(Y));return a*Math.sign(Y||1);}   // como A_z en el plano de la pantalla
+function gradB(x,y){const h=1;return[(Bmag(x+h,y)-Bmag(x-h,y))/(2*h/PXM),(Bmag(x,y+h)-Bmag(x,y-h))/(2*h/PXM)];}
+const axisB=xpx=>Math.abs(B3((xpx)/PXM,0,0)[0]);
+function axisMinMax(){let mn=1e9,mx=0,xmn=0;for(let x=-S.sep/2;x<=S.sep/2;x+=2){const b=axisB(x);if(b<mn){mn=b;xmn=x;}}const bl=axisB(-S.sep/2),br=axisB(S.sep/2);mx=Math.min(bl,br);return{mn,mx,xmn,bl,br};}
+let BREF=.02;
+// ---- partícula ----
+function launch(x,y,pitch,phase=0){const[X,Y]=toM(x,y),b=B3(X,Y,0),bm=Math.hypot(...b),bh=b.map(c=>c/bm);let e1=Math.abs(bh[2])<.9?[0,0,1]:[1,0,0];const d=e1[0]*bh[0]+e1[1]*bh[1]+e1[2]*bh[2];e1=e1.map((c,i)=>c-d*bh[i]);const n=Math.hypot(...e1);e1=e1.map(c=>c/n);
+  const e2=[bh[1]*e1[2]-bh[2]*e1[1],bh[2]*e1[0]-bh[0]*e1[2],bh[0]*e1[1]-bh[1]*e1[0]],al=pitch*Math.PI/180,v=S.v;
+  const vel=bh.map((c,i)=>v*Math.cos(al)*c+v*Math.sin(al)*(Math.cos(phase)*e1[i]+Math.sin(phase)*e2[i]));return{r:[X,Y,0],v:vel,trail:[],alive:true,pitch,B0:bm,mu0:v*v*Math.sin(al)**2/(2*bm)};}
+function reset(){PS=[launch(S.test.x,S.test.y,S.pitch)];HIST=[];T0=0;OUT='';}
+const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function push(p,dt){const qm=QM*S.q0s,B=B3(...p.r),t=B.map(c=>qm*c*dt/2),t2=t[0]**2+t[1]**2+t[2]**2,s=t.map(c=>2*c/(1+t2)),v=p.v,vp=v.map((c,i)=>c+cr(v,t)[i]);p.v=v.map((c,i)=>c+cr(vp,s)[i]);p.r=p.r.map((c,i)=>c+p.v[i]*dt);}
+function step(dtr){const Bc=Math.max(axisMinMax().mn,1e-6),Tc=2*Math.PI/(QM*Bc),sim=dtr*S.tsp*.6,n=Math.max(1,Math.ceil(sim/(Tc/60))),dt=sim/n,lim=S.sep/2/PXM+3*S.a/PXM;
+  for(const p of PS){if(!p.alive)continue;for(let k=0;k<n;k++){push(p,dt);const rho=Math.hypot(p.r[1],p.r[2]);if(Math.abs(p.r[0])>lim){p.alive=false;p.esc=true;if(p===PS[0])OUT='La partícula escapó por el '+(p.r[0]>0?'lado derecho':'lado izquierdo')+': estaba dentro del cono de pérdida.';break;}
+      if(rho>S.a/PXM*.92&&Math.abs(Math.abs(p.r[0])-S.sep/2/PXM)<.02){p.alive=false;p.hit=true;if(p===PS[0])OUT='Chocó con una bobina.';break;}}
+    p.trail.push([cx()+p.r[0]*PXM,cy()-p.r[1]*PXM,p.r[2]*PXM]);if(p.trail.length>2500)p.trail.shift();}
+  T0+=sim;const p=PS[0];if(p&&p.alive){const B=B3(...p.r),bm=Math.hypot(...B),vpar=(p.v[0]*B[0]+p.v[1]*B[1]+p.v[2]*B[2])/bm,vm=Math.hypot(...p.v),vper=Math.sqrt(Math.max(vm*vm-vpar*vpar,0));HIST.push({t:T0,vpar,vper,vm,mu:1e-12*vper*vper/(2*bm)});if(HIST.length>1500)HIST.shift();}}
+let last=0;function loop(ts){if(!S.run){last=0;return;}const dt=last?Math.min(.05,(ts-last)/1000):0;last=ts;if(dt)step(dt);rfr++;draw();requestAnimationFrame(loop);}
+const BPX=b=>b/BREF*60*S.scale/2.5;
+function draw(){if(!W)return;tokens();ctx.fillStyle=T.canvas;ctx.fillRect(0,0,W,H);const mm=axisMinMax();BREF=mm.mn||.01;
+  const key=[S.NI,S.sep,S.a,S.asym,W,H,S.show.shade,S.show.pot,S.show.lines,S.show.vec,S.show.gradgrid,S.show.grid,S.show.cone,S.pitch,S.test.x,S.test.y].join();
+  cachedLayer('field',key,()=>{const G=sampleGrid((x,y)=>Aphi(x,y),8),[lo,hi]=robust(G,.01),ar=Math.max(Math.abs(lo),Math.abs(hi),1e-30);if(S.show.shade)shadeG(G,ar);
+    drawGrid();
+    if(S.show.cone){const P0=launch(S.test.x,S.test.y,S.pitch),Bm=P0.B0/Math.sin(S.pitch*Math.PI/180)**2;ctx.fillStyle=T.tb;for(let y=0;y<H;y+=8)for(let x=0;x<W;x+=8)if(Bmag(x+4,y+4)>=Bm)ctx.fillRect(x,y,8,8);}
+    if(S.show.pot)contourG(G,mkLevels(lo,hi,12,true),{col:T.pot,w:1.2,dash:[4,3]},v=>fu(v,'T·m',2),[[cx(),cy(),60]]);
+    if(S.show.lines){const fn=(x,y)=>Bpx(x,y);for(let k=-6;k<=6;k++){const y=cy()+k*S.a*.95/6;if(k===0){strokeLine([[0,cy()],[W,cy()]],T.flines,1.1);continue;}const p1=trace(cx(),y,fn,1,{step:4,n:500}),p2=trace(cx(),y,fn,-1,{step:4,n:500});strokeLine(p2.reverse().concat(p1),T.flines,1.1);}}
+    if(S.show.vec)gridVec((x,y)=>Bpx(x,y),T.bf,BREF*2,{skip:(x,y)=>coils().some(c=>Math.abs(x-cx()-c.x)<14&&Math.abs(Math.abs(y-cy())-S.a)<14)});
+    if(S.show.gradgrid)gridVec((x,y)=>{const g=gradB(x,y);return[-g[0],-g[1]];},T.grad,BREF*20,{off:40});});
+  // bobinas en corte: ⊙ arriba, ⊗ abajo (corriente que gira alrededor del eje)
+  coils().forEach((c,i)=>{const x=cx()+c.x,col=c.I>=0?T.pos:T.neg;ctx.fillStyle=rgba(T.metal,1);ctx.fillRect(x-12,cy()-S.a-14,24,28);ctx.fillRect(x-12,cy()+S.a-14,24,28);wireGlyph(x,cy()-S.a,c.I,false,10);wireGlyph(x,cy()+S.a,-c.I,false,10);
+    if(S.show.tags)label(x,cy()-S.a-24,'N·I = '+sci(c.I,2)+' A',col,11,'center');ctx.strokeStyle=rgba(T.muted,.5);ctx.setLineDash([3,5]);ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,cy(),S.a*.22,S.a,0,0,7);ctx.stroke();ctx.setLineDash([]);});
+  // trayectorias
+  PS.forEach((p,i)=>{if(S.show.trail&&p.trail.length>1){ctx.strokeStyle=i===0?T.test:rgba(p.esc?T.out:T.test,.6);ctx.lineWidth=(i===0?1.6:1.1)*GV.w;ctx.beginPath();p.trail.forEach((c,k)=>k?ctx.lineTo(c[0],c[1]):ctx.moveTo(c[0],c[1]));ctx.stroke();}
+    if(i>0){const x=cx()+p.r[0]*PXM,y=cy()-p.r[1]*PXM;ctx.fillStyle=p.esc?T.out:p.hit?T.muted:T.test;ctx.beginPath();ctx.arc(x,y,4,0,7);ctx.fill();}});
+  const p=PS[0];if(p&&S.show.test){const x=cx()+p.r[0]*PXM,y=cy()-p.r[1]*PXM,B=B3(...p.r),bm=Math.hypot(...B),Bc=[B[0],-B[1]],v=p.v,FF=cr(v,B).map(c=>c*Q0*S.q0s),Fm=Math.hypot(...FF);
+    if(S.show.vec){const m=Math.hypot(...Bc);if(m){const[dx,dy]=cap(Bc[0]/m*BPX(bm),Bc[1]/m*BPX(bm)),L=Math.hypot(dx,dy)||1;arrow(x,y,dx,dy,T.bf,3);tag(x+dx,y+dy,dx/L,dy/L,'B = '+fu(bm,'T'),T.bf);}}
+    if(S.show.vel){const vm=Math.hypot(...v),sc=50/S.v;arrow(x,y,v[0]*sc,-v[1]*sc,T.fg,2);const vpar=(v[0]*B[0]+v[1]*B[1]+v[2]*B[2])/bm;arrow(x,y,B[0]/bm*vpar*sc,-B[1]/bm*vpar*sc,T.fg,1.4,[3,2]);
+      if(S.show.tags)tag(x+v[0]*sc,y-v[1]*sc,v[0]/vm,-v[1]/vm,'v∥ = '+dec(vpar,3)+' · v⊥ = '+dec(Math.sqrt(Math.max(vm*vm-vpar*vpar,0)),3)+' m/s',T.fg);}
+    if(S.show.force&&Fm>0){const px=Math.min(160,40*S.scale/2.5),fp=[FF[0],-FF[1]],m=Math.hypot(...fp);if(m>.05*Fm){arrow(x,y,fp[0]/m*px,fp[1]/m*px,T.force,2.2,[5,3]);tag(x+fp[0]/m*px,y+fp[1]/m*px,fp[0]/m,fp[1]/m,'F = '+fu(Fm,'N'),T.force);}else{sym(x+20,y+20,7,T.force,FF[2]>0,2);tag(x+20,y+20,.7,.7,'F = '+fu(Fm,'N'),T.force);}}
+    if(S.show.grad){const g=gradB(x,y),mu=1e-12*(1-((v[0]*B[0]+v[1]*B[1]+v[2]*B[2])/bm/Math.hypot(...v))**2)*Math.hypot(...v)**2/(2*bm),gm=Math.hypot(...g);if(gm>0){const L=Math.min(140,30+gm/BREF*4);arrow(x,y,-g[0]/gm*L,-g[1]/gm*L,T.grad,2.6);tag(x-g[0]/gm*L,y-g[1]/gm*L,-g[0]/gm,-g[1]/gm,'−μ∇B = '+fu(mu*gm,'N'),T.grad);}}
+    if(S.show.pot)tag(x,y,0,1,'A_φ = '+fu(Math.abs(Aphi(x,y)),'T·m'),T.pot);
+    q0Glyph(x,y,S.q0s);ctx.fillStyle=T.test;ctx.font=F(12);ctx.fillText(q0txt(),x+12,y-12);}
+  else if(S.show.test){q0Glyph(S.test.x,S.test.y,S.q0s);}
+  if(S.show.endv)endView();
+  drawTags();readouts();charts();sumBox();}
+function endView(){const s=170,x0=W-s-14,y0=14,c=[x0+s/2,y0+s/2],k=(s/2-12)/(S.a);ctx.fillStyle=T.card;ctx.strokeStyle=T.line;ctx.lineWidth=1;ctx.fillRect(x0,y0,s,s);ctx.strokeRect(x0,y0,s,s);
+  ctx.strokeStyle=T.muted;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(c[0],c[1],S.a*k,0,7);ctx.stroke();ctx.setLineDash([]);sym(c[0],c[1],6,T.bf,true,1.5);
+  const p=PS[0];if(p&&p.trail.length>1){ctx.strokeStyle=T.test;ctx.lineWidth=1.2;ctx.beginPath();p.trail.slice(-400).forEach((t,i)=>{const X=c[0]+t[2]*k,Y=c[1]+(t[1]-cy())*k;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y);});ctx.stroke();
+    ctx.fillStyle=T.test;ctx.beginPath();ctx.arc(c[0]+p.r[2]*PXM*k,c[1]-p.r[1]*PXM*k,3.5,0,7);ctx.fill();}
+  ctx.fillStyle=T.muted;ctx.font=F(10);ctx.fillText('mirando desde el eje',x0+6,y0+s-6);}
+// ---- predicción única (la usan el resumen y el detalle) ----
+// Se sigue la línea de campo que pasa por el punto de lanzamiento hacia ambos lados, se busca B_mín y el pico de |B| de cada lado.
+// Con μ conservado, la partícula rebota donde B = B₀/sen²α₀; queda atrapada si ese valor es menor que el pico más bajo de su línea.
+let PRED=null,PRED_K='';
+function lineScan(){const k=[S.NI,S.sep,S.a,S.asym,W,H,S.test.x,S.test.y].join();if(k===PRED_K&&PRED)return PRED;
+  const x0=S.test.x,y0=S.test.y,lim=S.sep/2+1.5*S.a,wires=coils().flatMap(c=>[[cx()+c.x,cy()-S.a],[cx()+c.x,cy()+S.a]]),B0=Bmag(x0,y0),sides=[];let mn=B0,wire=false;
+  for(const dir of[1,-1]){let x=x0,y=y0,pk=B0,hit=false;const h=2;
+    for(let s=0;s<4000;s++){const f=(px,py)=>{const b=Bpx(px,py),m=Math.hypot(b[0],b[1]);return m>1e-30?[dir*b[0]/m,dir*b[1]/m]:null;};const d1=f(x,y);if(!d1)break;const d2=f(x+d1[0]*h/2,y+d1[1]*h/2);if(!d2)break;x+=d2[0]*h;y+=d2[1]*h;
+      if(x<0||x>W||y<0||y>H||Math.abs(x-cx())>lim)break;if(wires.some(w=>Math.hypot(x-w[0],y-w[1])<6)){hit=true;break;}
+      const b=Bmag(x,y);if(b>pk)pk=b;if(b<mn)mn=b;if(Math.abs(x-cx())>S.sep/2&&b<.5*pk)break;}
+    if(hit)wire=true;sides.push({pk,right:x>x0,hit});}
+  const lo=sides[0].pk<=sides[1].pk?sides[0]:sides[1];PRED_K=k;PRED={B0,Bmin:mn,Bmax:lo.pk,lowSide:lo.right?'derecho':'izquierdo',sides,wire,inside:Math.abs(x0-cx())<S.sep/2};return PRED;}
+function predict(){const L=lineScan(),s2=Math.sin(S.pitch*Math.PI/180)**2,Bmir=L.B0/s2,trapped=Bmir<L.Bmax,deg=v=>Math.asin(Math.min(1,Math.sqrt(Math.max(v,0))))*180/Math.PI;
+  const acLoc=deg(L.B0/L.Bmax),acLine=deg(L.Bmin/L.Bmax),aEq=deg(s2*L.Bmin/L.B0),rL=S.v*Math.sin(S.pitch*Math.PI/180)/(QM*L.B0),g=gradB(S.test.x,S.test.y),Lb=L.B0/Math.max(Math.hypot(g[0],g[1]),1e-30);
+  const first=L.sides[0],other=L.sides[1],out=Bmir>=first.pk?first:other;return{...L,Bmir,trapped,acLoc,acLine,aEq,adiab:rL/Lb,escSide:out.right?'derecho':'izquierdo'};}
+function axisCone(){const mm=axisMinMax(),R=mm.mx/mm.mn;return{mm,R,ac:Math.asin(Math.sqrt(1/R))*180/Math.PI};}
+function verdict(P){return P.trapped?'<b>atrapada</b>':'<b>escapa</b> por el lado '+P.escSide;}
+function sumBox(){const b=$('sum-box');b.hidden=!S.show.sum;if(b.hidden)return;const A=axisCone(),P=predict();
+  b.innerHTML=`Eje: R = B_máx/B_mín = <b>${dec(A.R,2)}</b> · cono de pérdida en el mínimo de B α_c = <b>${dec(A.ac,1)}°</b><br>q₀ lanzada aquí (B₀ = ${fu(P.B0,'T')}): α₀ = ${S.pitch}° vs. cono local ${dec(P.acLoc,1)}° → ${verdict(P)}${P.adiab>.1?' <span style="opacity:.8">(aprox. adiabática dudosa)</span>':''}${OUT?'<br>'+OUT:''}`;}
+function readouts(){if(rfr%4&&S.run&&!DRAG)return;const A=axisCone(),mm=A.mm,R=A.R,ac=A.ac,P=predict();
+  $('r-bot').innerHTML=`<h3>Botella</h3><div class="eq" style="border-color:var(--bf)"><div class="f">B en el centro (mínimo) = <b>${fu(mm.mn,'T')}</b><br>B en las bobinas: izquierda ${fu(mm.bl,'T')} · derecha ${fu(mm.br,'T')}<br>R = B_máx/B_mín = ${sci(mm.mx)}/${sci(mm.mn)} = <b>${dec(R,2)}</b></div></div>
+   <div class="eq" style="border-color:var(--out)"><div class="f" style="color:var(--out)">Cono de pérdida: sen α_c = 1/√R = ${dec(1/Math.sqrt(R),3)} → α_c = <b>${dec(ac,1)}°</b><br>Vale para α medido en el mínimo de B sobre el eje: escapan las que tienen α &lt; ${dec(ac,1)}° allí</div></div>`;
+  const p=PS[0],B=p?B3(...p.r):[0,0,0],bm=Math.hypot(...B),vpar=p?(p.v[0]*B[0]+p.v[1]*B[1]+p.v[2]*B[2])/bm:0,vm=p?Math.hypot(...p.v):0,vper=Math.sqrt(Math.max(vm*vm-vpar*vpar,0)),rL=vper/(QM*bm);
+  $('r-par').innerHTML=`<h3>Partícula</h3><div class="eq" style="border-color:var(--out)"><div class="f">Predicción para q₀ lanzada ${P.inside?'en este punto':'fuera del tramo entre bobinas'}, siguiendo su línea de campo:<br>B₀ = <b>${fu(P.B0,'T')}</b> · B_mín de la línea = ${fu(P.Bmin,'T')} · B_máx (pico más bajo, lado ${P.lowSide}) = ${fu(P.Bmax,'T')}<br>Punto de rebote: B_espejo = B₀/sen²α₀ = ${sci(P.B0)}/sen²(${S.pitch}°) = <b>${fu(P.Bmir,'T')}</b> → ${P.trapped?'menor que B_máx: <b>rebota, queda atrapada</b>':'mayor que B_máx: <b>escapa</b> por el lado '+P.escSide}<br>Equivale a: cono local sen α_c = √(B₀/B_máx) → α_c = ${dec(P.acLoc,1)}° (α₀ = ${S.pitch}°)<br>En el mínimo de su línea tendrá α = ${dec(P.aEq,1)}° frente a α_c = ${dec(P.acLine,1)}°${P.wire?'<br>La línea de campo pasa por el bobinado: puede chocar antes de rebotar.':''}${P.adiab>.1?'<br>Radio de giro / longitud de variación de B = '+dec(P.adiab,2)+': μ no se conserva bien y la predicción es aproximada.':''}</div></div><div class="eq" style="border-color:var(--test)"><div class="f">Radio de giro r = m·v⊥/(|q|B) = <b>${cm(rL*PXM)}</b> · período T = 2πm/(|q|B) = ${fu(2*Math.PI/(QM*bm),'s')}<br>μ = m·v⊥²/(2B) = <b>${fu(1e-12*vper*vper/(2*bm),'J/T')}</b> · |v| = ${dec(vm,3)} m/s</div></div>`;
+  const te=$('r-test');te.hidden=!S.show.test;if(te.hidden||!p)return;const FF=cr(p.v,B).map(c=>c*Q0*S.q0s);let g='';
+  if(S.show.grad){const x=cx()+p.r[0]*PXM,y=cy()-p.r[1]*PXM,gb=gradB(x,y),bh=[B[0]/bm,-B[1]/bm],dBds=gb[0]*bh[0]+gb[1]*bh[1],mu=1e-12*vper*vper/(2*bm);
+    g=`<div class="eq" style="border-color:var(--grad)"><div class="f" style="color:var(--grad)">∂B/∂s a lo largo de la línea = <b>${fu(dBds,'T/m')}</b><br>Fuerza espejo F∥ = −μ·∂B/∂s = <b>${fu(-mu*dBds,'N')}</b> (${-mu*dBds*vpar<0?'frena':'acelera'} el avance)</div></div>`;}
+  te.innerHTML=`<h3>Fuerza de Lorentz en q₀</h3><div class="f"><span style="color:var(--bf)">B = ${fu(bm,'T')}</span><br><span style="color:var(--pot)">A_φ = ${fu(Math.abs(Aphi(cx()+p.r[0]*PXM,cy()-p.r[1]*PXM)),'T·m')}</span></div><div class="eq" style="border-color:var(--force)"><div class="f" style="color:var(--force)">F = q₀·v × B = <b>${fu(Math.hypot(...FF),'N')}</b><br>Siempre perpendicular a v: no cambia |v|</div></div>${g}`;}
+function charts(){if(!$('d-charts').open||(rfr%6&&S.run))return;const pts=[];for(let x=-W/2+4;x<W/2-4;x+=3)pts.push([x/10,axisB(x)]);const Bmir=predict().Bmir;
+  lineChart('ch-b',{series:[{pts,col:T.bf,w:2}],hl:[{y:Bmir,col:T.out}],vl:coils().map(c=>({x:c.x/10,col:T.muted})),ylo:0,yhi:Math.max(...pts.map(q=>q[1]))*1.1,xl:'x (cm) sobre el eje',yl:'|B| (T)'});
+  const h=HIST;lineChart('ch-v',{series:[{pts:h.map(e=>[e.t,e.vpar]),col:T.fg},{pts:h.map(e=>[e.t,e.vper]),col:T.force},{pts:h.map(e=>[e.t,e.vm]),col:T.muted,dash:[4,4],w:1.2}],xl:'t (s)',yl:'m/s',xfmt:v=>dec(v,1),empty:'Esperando el movimiento…'});
+  const mu=h.map(e=>[e.t,e.mu]),m0=mu.length?mu[0][1]:1;lineChart('ch-mu',{series:[{pts:mu,col:T.test,w:2}],ylo:0,yhi:m0*1.6||1,xl:'t (s)',yl:'J/T',xfmt:v=>dec(v,1),empty:'Esperando el movimiento…'});
+  const t=PS[0]?[cx()+PS[0].r[0]*PXM,cy()-PS[0].r[1]*PXM]:[S.test.x,S.test.y],ap=[];for(let y=6;y<H-6;y+=3)ap.push([(cy()-y)/10,Aphi(t[0],y)]);const hh=1,sl=(Aphi(t[0],t[1]-hh)-Aphi(t[0],t[1]+hh))/(2*hh)*10;
+  lineChart('ch-a',{series:[{pts:ap,col:T.pot}],tan:{x:(cy()-t[1])/10,y:Aphi(t[0],t[1]),m:sl},xl:'y (cm) desde el eje',yl:'T·m'});}
+function lbl(){$('ni-v').textContent=fu(S.NI,'A·vuelta',2);$('sep-v').textContent=cm(S.sep);$('rad-v').textContent=cm(S.a);$('asym-v').textContent='×'+dec(S.asym,2);$('spd-v').textContent=dec(S.v,2)+' m/s';$('pitch-v').textContent=S.pitch+'°';$('tsp-v').textContent='×'+dec(S.tsp,2);
+  $('hint').textContent='Arrastrá q₀ para lanzarla desde otro lugar. Vista de costado: el eje de la botella es la línea horizontal.';}
+function init(){[['ni','NI',v=>10**v],['sep','sep',parseFloat],['rad','a',parseFloat],['asym','asym',parseFloat],['spd','v',parseFloat],['pitch','pitch',parseFloat]].forEach(([id,k,f])=>$(id).oninput=e=>{S[k]=f(parseFloat(e.target.value));reset();lbl();rfr=0;if(!S.run)draw();});
+  $('flip').onclick=()=>{S.NI=-S.NI;reset();draw();};$('tsp').oninput=e=>{S.tsp=10**parseFloat(e.target.value);lbl();};
+  $('go').onclick=()=>{S.run=!S.run;$('go').textContent=S.run?'Pausa':'Continuar';if(S.run)requestAnimationFrame(loop);};$('reset').onclick=()=>{reset();draw();};
+  $('beam').onclick=()=>{reset();for(let a=5;a<=85;a+=10)PS.push(launch(S.test.x,S.test.y,a,a));if(!S.run){S.run=true;$('go').textContent='Pausa';requestAnimationFrame(loop);}};
+  $('q0flip').addEventListener('click',()=>reset());lbl();requestAnimationFrame(loop);}
+function onResize(first){S.test={x:W/2,y:H/2-S.a*.25};reset();}
+function onDown(p){S.drag=true;S.test={x:p.x,y:p.y};reset();}
+function onMove(p){S.test={x:p.x,y:p.y};reset();}
+function onUp(){S.drag=false;}
+
+
+const app=document.querySelector('.app');
+function setPanel(open){app.classList.toggle('collapsed',!open);$('show-panel').hidden=open;try{localStorage.setItem(PFX+'panel',open?'1':'0');}catch(e){}}
+$('hide-panel').onclick=()=>setPanel(false);$('show-panel').onclick=()=>setPanel(true);try{if(localStorage.getItem(PFX+'panel')==='0')setPanel(false);}catch(e){}
+document.querySelectorAll('details').forEach(d=>{const k=PFX+d.id;try{const v=localStorage.getItem(k);if(v!==null)d.open=v==='1';}catch(e){}d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(e){}rfr=0;draw();});});
+$('scale').oninput=e=>{S.scale=2.5*10**parseFloat(e.target.value);$('scale-v').textContent='×'+(S.scale/2.5).toFixed(2).replace('.',',');rfr=0;draw();};
+[['gsize','size',v=>'×'+(v/1.5).toFixed(2).replace('.',','),x=>1.5*parseFloat(x)],['gmin','min',v=>Math.round(v*100)+' %',x=>parseInt(x)/100],['gw','w',v=>'×'+v.toFixed(2).replace('.',','),parseFloat],['gtxt','txt',v=>'×'+v.toFixed(2).replace('.',','),parseFloat]]
+  .forEach(([k0,k,fmt,parse])=>{const el=$(k0);el.oninput=()=>{GV[k]=parse(el.value);$(k0+'-v').textContent=fmt(GV[k]);rfr=0;draw();};});
+document.querySelectorAll('[data-show]').forEach(el=>{S.show[el.dataset.show]=el.checked;el.onchange=()=>{S.show[el.dataset.show]=el.checked;rfr=0;draw();};});
+if($('q0flip'))$('q0flip').onclick=()=>{S.q0s=-S.q0s;$('q0flip').textContent=q0txt()+' · invertir signo';rfr=0;draw();};
+function pos(e){const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+let DRAG=false;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button,input,select'))return;stage.setPointerCapture(e.pointerId);DRAG=true;onDown(pos(e),e);rfr=0;draw();});
+stage.addEventListener('pointermove',e=>{if(!DRAG)return;const p=pos(e);p.x=Math.min(Math.max(p.x,2),W-2);p.y=Math.min(Math.max(p.y,2),H-2);onMove(p,e);rfr=0;draw();});
+const _up=()=>{if(DRAG){DRAG=false;onUp();rfr=0;draw();}};stage.addEventListener('pointerup',_up);stage.addEventListener('pointercancel',_up);
+let _first=true;
+function _resize(){dpr=Math.min(devicePixelRatio||1,2);const r=stage.getBoundingClientRect();const oW=W,oH=H;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);tokens();onResize(_first,oW,oH);_first=false;rfr=0;draw();}
+new ResizeObserver(_resize).observe(stage);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{tokens();rfr=0;draw();});
+new MutationObserver(()=>{tokens();rfr=0;draw();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+if($('q0flip'))$('q0flip').textContent=q0txt()+' · invertir signo';
+if(typeof init==='function')init();
+
+})();
+</script>
+
+<script>window.MDE_SIM={"id": "x.01", "file": "botella-magnetica", "title": "Botella magnética"};
+/* Módulo de reportes, común a todos los simuladores.
+   Dentro del catálogo (iframe) envía el reporte a la página principal;
+   abierto suelto, lo guarda en este navegador. */
+(()=>{
+const SIM=window.MDE_SIM||{id:'',file:'',title:document.title};
+const $=id=>document.getElementById(id);
+const css=`
+#mde-rep-btn{font:inherit;font-size:12.5px;font-weight:500;height:32px;padding:0 10px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#mde-rep-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mde-head-btns{display:flex;gap:6px;flex:none}
+#mde-rep{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#mde-rep[hidden]{display:none!important}
+#mde-rep .box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-family:var(--body);font-size:13.5px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+#mde-rep h2{font-size:16px;margin:0;font-weight:600}
+#mde-rep .sub{color:var(--muted);font-size:12.5px;margin:-6px 0 0}
+#mde-rep label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+#mde-rep select,#mde-rep input[type=text],#mde-rep textarea{font:inherit;font-size:13.5px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px}
+#mde-rep textarea{min-height:110px;resize:vertical}
+#mde-rep .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mde-rep .chk{display:flex;gap:8px;align-items:center;font-size:13px}
+#mde-rep details{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:var(--card)}
+#mde-rep summary{cursor:pointer;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+#mde-rep details pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:8px 0 0;color:var(--fg)}
+#mde-rep .acts{display:flex;gap:8px;justify-content:flex-end}
+#mde-rep .acts button{font:inherit;font-size:13px;padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#mde-rep .acts .ok{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+#mde-rep .msg{font-size:12.5px;color:var(--accent);min-height:1em}
+#mde-rep .msg.warn{color:var(--muted)}
+@media (max-width:480px){#mde-rep .row2{grid-template-columns:1fr}}`;
+const st=document.createElement('style');st.textContent=css;document.head?document.head.appendChild(st):document.body.prepend(st);
+// botón en la cabecera del panel
+const head=document.querySelector('aside .head');
+const btn=document.createElement('button');btn.id='mde-rep-btn';btn.type='button';btn.title='Reportar un problema o dejar un comentario sobre este simulador';btn.innerHTML='<span aria-hidden="true">⚑</span> Reportar';
+if(head){const hide=$('hide-panel');const wrap=document.createElement('div');wrap.className='mde-head-btns';if(hide){hide.replaceWith(wrap);wrap.append(btn,hide);}else{wrap.append(btn);head.append(wrap);}}
+// diálogo
+const dlg=document.createElement('div');dlg.id='mde-rep';dlg.hidden=true;dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','mde-rep-t');
+dlg.innerHTML=`<form class="box" id="mde-rep-form">
+  <h2 id="mde-rep-t">Reportar en este simulador</h2>
+  <p class="sub" id="mde-rep-sim"></p>
+  <div class="row2">
+    <label class="f">Tipo<select id="mde-rep-type"><option>Error</option><option>Algo confuso</option><option>Sugerencia</option><option>Comentario</option></select></label>
+    <label class="f">Tu nombre<input type="text" id="mde-rep-author" maxlength="60" placeholder="Opcional"></label>
+  </div>
+  <label class="f">Qué pasó o qué proponés<textarea id="mde-rep-text" maxlength="4000" required placeholder="Por ejemplo: al mover q₀ cerca del cable la flecha de B desaparece."></textarea></label>
+  <label class="chk"><input type="checkbox" id="mde-rep-img" checked> Adjuntar una imagen del lienzo tal como está ahora</label>
+  <details><summary>Configuración que se guarda con el reporte</summary><pre id="mde-rep-cfg"></pre></details>
+  <p class="msg" id="mde-rep-msg"></p>
+  <div class="acts"><button type="button" id="mde-rep-cancel">Cancelar</button><button type="submit" class="ok" id="mde-rep-save">Guardar reporte</button></div>
+</form>`;
+document.body.appendChild(dlg);
+const clean=s=>(s||'').replace(/\s+/g,' ').trim();
+const labOf=el=>{const l=el.id&&document.querySelector(`label[for="${el.id}"]`);if(!l&&el.tagName==='SELECT'){const p=el.previousElementSibling;if(p&&p.classList.contains('lbl'))return clean(p.textContent);}return clean(l?l.textContent:(el.closest('label')?el.closest('label').textContent:(el.getAttribute('aria-label')||el.id)));};
+const shown=el=>!el.closest('[hidden]');
+function snapshot(){const out=[],sec=(s,items)=>{items=items.filter(Boolean);if(items.length)out.push({s,items});};
+  const aside=document.querySelector('aside')||document;
+  sec('Opciones elegidas',[...aside.querySelectorAll('[aria-pressed="true"]'),...document.querySelectorAll('.toolbar [aria-pressed="true"]')].filter(shown).map(b=>clean(b.textContent)).filter((v,i,a)=>a.indexOf(v)===i));
+  const vals=[...aside.querySelectorAll('select')].filter(s=>shown(s)&&!s.closest('#mde-rep')).map(s=>labOf(s)+': '+clean(s.options[s.selectedIndex]&&s.options[s.selectedIndex].text));
+  aside.querySelectorAll('input[type=range]').forEach(r=>{if(!shown(r))return;const v=$(r.id+'-v');vals.push(labOf(r)+': '+clean(v?v.textContent:r.value));});
+  const q=$('q0flip');if(q)vals.push('Carga de prueba: '+clean(q.textContent).replace(/ · invertir signo$/,''));
+  sec('Valores',vals);
+  const cks=[...aside.querySelectorAll('input[type=checkbox]')].filter(shown);
+  sec('Activado',cks.filter(c=>c.checked).map(labOf));sec('Desactivado',cks.filter(c=>!c.checked).map(labOf));
+  const sb=$('sum-box');if(sb&&!sb.hidden&&clean(sb.innerText))sec('Resumen en el lienzo',sb.innerText.split('\n').map(clean));
+  return out;}
+const cfgText=c=>c.map(x=>x.s+':\n'+x.items.map(i=>'  · '+i).join('\n')).join('\n');
+function shot(){try{const c=$('cv');if(!c||!c.width)return null;const w=Math.min(720,c.width),h=Math.round(c.height*w/c.width),t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d');
+  g.fillStyle=getComputedStyle(document.body).backgroundColor||'#fff';g.fillRect(0,0,w,h);g.drawImage(c,0,0,w,h);let d=t.toDataURL('image/jpeg',.72);if(d.length>180000)d=t.toDataURL('image/jpeg',.45);return d.length>230000?null:d;}catch(e){return null;}}
+let CFG=[];
+function open(){CFG=snapshot();$('mde-rep-sim').textContent=(SIM.id?SIM.id+' · ':'')+(SIM.title||document.title);$('mde-rep-cfg').textContent=cfgText(CFG)||'Sin controles.';
+  try{$('mde-rep-author').value=localStorage.getItem('mde-autor')||'';}catch(e){}
+  $('mde-rep-msg').textContent='';$('mde-rep-msg').className='msg';$('mde-rep-save').disabled=false;dlg.hidden=false;setTimeout(()=>$('mde-rep-text').focus(),30);}
+function close(){dlg.hidden=true;btn.focus();}
+btn.addEventListener('click',open);$('mde-rep-cancel').addEventListener('click',close);
+dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close();});
+function saveLocal(r){try{const k='mde-reportes',a=JSON.parse(localStorage.getItem(k)||'[]');a.push(r);try{localStorage.setItem(k,JSON.stringify(a));}catch(e){r.img=null;a[a.length-1]=r;localStorage.setItem(k,JSON.stringify(a));}return true;}catch(e){return false;}}
+const inFrame=(()=>{try{return window.parent&&window.parent!==window;}catch(e){return true;}})();
+$('mde-rep-form').addEventListener('submit',e=>{e.preventDefault();const text=$('mde-rep-text').value.trim();if(!text){$('mde-rep-text').focus();return;}
+  const author=$('mde-rep-author').value.trim();try{localStorage.setItem('mde-autor',author);}catch(_){}
+  const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),simId:SIM.id,simFile:SIM.file,simTitle:SIM.title||document.title,type:$('mde-rep-type').value,author,text,config:CFG,img:$('mde-rep-img').checked?shot():null,created:new Date().toISOString()};
+  $('mde-rep-save').disabled=true;const msg=$('mde-rep-msg');
+  const done=(t,warn)=>{msg.textContent=t;msg.className='msg'+(warn?' warn':'');$('mde-rep-text').value='';setTimeout(()=>{if(!warn)close();},warn?0:1400);$('mde-rep-save').disabled=false;};
+  if(inFrame){let acked=false;const on=ev=>{if(ev.source!==window.parent||!ev.data||ev.data.type!=='mde-report-ack'||ev.data.id!==r.id)return;acked=true;window.removeEventListener('message',on);
+      done(ev.data.where==='shared'?'Reporte guardado. Ya figura en el catálogo.':'Reporte guardado en este navegador. Figura en el catálogo y en el PDF.');};
+    window.addEventListener('message',on);window.parent.postMessage({type:'mde-report',report:r},'*');
+    setTimeout(()=>{if(acked)return;window.removeEventListener('message',on);saveLocal(r)?done('Guardado en este navegador. Abrí el simulador desde el catálogo para que el reporte llegue al PDF.',true):done('No se pudo guardar el reporte.',true);},4000);}
+  else{saveLocal(r)?done('Guardado en este navegador. Para que entre en el PDF, abrí los simuladores desde el catálogo.',true):done('No se pudo guardar: este navegador no permite guardar datos.',true);}
+});
+window.addEventListener('message',ev=>{if(inFrame&&ev.source===window.parent&&ev.data&&ev.data.type==='mde-open-report')open();});
+})();
+</script>
+</html>

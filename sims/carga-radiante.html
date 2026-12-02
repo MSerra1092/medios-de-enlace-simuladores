@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carga Radiante</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: lienzo de campo a pantalla casi completa + panel de control lateral (abajo en móvil) */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5b6876; --line:#d3dae1;
+  --field:#33414f; --charge:#d23c3c; --neg:#2f6fd0; --force:#7b3fbf; --accent:#0f7a6c; --canvas:#f8fafb;
+  --rad:#e07a10; --near-fill:rgba(15,138,108,.16); --mid-fill:rgba(224,122,16,.10); --far-fill:rgba(123,63,191,.07); --zone-line:#0f7a6c;
+  --pot:#b0457a; --grad:#5f8f00; --dv:#8b5a2b; --test:#d08a00; --card:#f3f6f8;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d;
+  --field:#c9d3dc; --charge:#ff6b6b; --neg:#6ea8ff; --force:#c39bff; --accent:#4fd1bd; --canvas:#0a0f14;
+  --rad:#ffb347; --near-fill:rgba(79,209,189,.16); --mid-fill:rgba(255,169,77,.10); --far-fill:rgba(195,155,255,.08); --zone-line:#4fd1bd;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --test:#ffc14d; --card:#1b242e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d;
+  --field:#c9d3dc; --charge:#ff6b6b; --neg:#6ea8ff; --force:#c39bff; --accent:#4fd1bd; --canvas:#0a0f14;
+  --rad:#ffb347; --near-fill:rgba(79,209,189,.16); --mid-fill:rgba(255,169,77,.10); --far-fill:rgba(195,155,255,.08); --zone-line:#4fd1bd;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --test:#ffc14d; --card:#1b242e; color-scheme:dark}
+.toggles{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.toggles input{accent-color:var(--accent);width:16px;height:16px}
+.read{background:var(--card);border-radius:5px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.read h3{font-size:12px;font-weight:600;margin:0}
+.f{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.f b{color:var(--fg);font-weight:500}
+#vchart{width:100%;height:150px;display:block;margin-top:6px}
+.clegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+.clegend span{display:inline-flex;gap:5px;align-items:center}
+.ln{width:16px;height:0;border-top:2px solid}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.legend div{display:flex;gap:8px;align-items:center}
+.sw{width:22px;height:12px;border-radius:2px;flex:none;border:1px solid var(--line)}
+.sw.line{height:3px;border:0}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;box-sizing:border-box}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;height:100%;min-height:520px}
+@media (max-width:760px){.app{grid-template-columns:1fr;height:auto}.stage{height:62vh;min-height:340px}}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;left:12px;top:10px;font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;gap:14px;pointer-events:none;flex-wrap:wrap}
+.hud b{color:var(--fg);font-weight:500}
+.hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);pointer-events:none}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:18px;overflow:auto;min-width:0}
+h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.45;margin:4px 0 0}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px;display:block}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.modes button,.btn{font:inherit;font-size:13px;padding:8px 10px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.modes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:500}
+.btn.primary{background:var(--charge);border-color:var(--charge);color:#fff;font-weight:500}
+.btn:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-direction:column;gap:4px}
+.row .top{display:flex;justify-content:space-between;font-size:13px}
+.row .val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.actions .btn.primary{grid-column:1/-1}
+.app.collapsed{grid-template-columns:minmax(0,1fr)}
+.app.collapsed aside{display:none}
+.head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.icon-btn{font:inherit;font-size:16px;line-height:1;width:32px;height:32px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.show-panel{position:absolute;right:10px;top:10px;font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;z-index:2}
+details{border-top:1px solid var(--line);padding-top:12px}
+details>div+div,details>.row,details>.actions{margin-top:14px}
+summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:15px;letter-spacing:0;color:var(--muted)}
+details[open]>summary::after{content:"−"}
+details[open]>summary{margin-bottom:12px}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+details .note{border-top:0;padding-top:0}
+aside{gap:14px}
+.credit{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11px;line-height:1.5;color:var(--muted)}
+.credit a{color:var(--accent);font-weight:500}
+.credit p{margin:8px 0 0}
+.credit b{color:var(--fg);font-weight:500}
+.note{font-size:12px;color:var(--muted);line-height:1.5;border-top:1px solid var(--line);padding-top:12px}
+.note p{margin:0 0 6px}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="hud" style="right:auto"><span>v/c = <b id="beta">0.00</b></span><span>t = <b id="time">0.0</b> s</span><span id="lam-w">λ = <b id="lam">–</b></span></div>
+    <button class="show-panel" id="show-panel" hidden>Panel ⟨</button>
+    <div class="hint" id="hint"></div>
+  </div>
+  <aside>
+    <div class="head">
+      <div>
+        <h1>Carga Radiante</h1>
+        <p class="sub">Líneas de campo eléctrico de una carga puntual. Los cambios de movimiento viajan hacia afuera a la velocidad de la luz.</p>
+      </div>
+      <button class="icon-btn" id="hide-panel" aria-label="Ocultar panel" title="Ocultar panel">⟩</button>
+    </div>
+    <details id="d-motion" open>
+    <summary>Movimiento y controles</summary>
+    <div>
+      <div class="modes" role="group" aria-label="Movimiento de la carga">
+        <button id="m-manual" data-mode="manual">Manual</button>
+        <button id="m-linear" data-mode="linear" aria-pressed="true">Lineal</button>
+        <button id="m-sine" data-mode="sine">Sinusoidal</button>
+        <button id="m-circ" data-mode="circ">Circular</button>
+      </div>
+    </div>
+    <div class="row" id="r-speed">
+      <div class="top"><label for="speed">Velocidad</label><span class="val" id="speed-v"></span></div>
+      <input type="range" id="speed" min="0.05" max="0.95" step="0.01" value="0.6">
+    </div>
+    <div class="row" id="r-amp">
+      <div class="top"><label for="amp">Amplitud</label><span class="val" id="amp-v"></span></div>
+      <input type="range" id="amp" min="10" max="120" step="1" value="50">
+    </div>
+    <div class="row" id="r-freq">
+      <div class="top"><label for="freq">Frecuencia</label><span class="val" id="freq-v"></span></div>
+      <input type="range" id="freq" min="0.1" max="2" step="0.05" value="0.6">
+    </div>
+    <div class="row">
+      <div class="top"><label for="nlines">Líneas de campo</label><span class="val" id="nlines-v"></span></div>
+      <input type="range" id="nlines" min="8" max="64" step="4" value="32">
+    </div>
+    <div class="row">
+      <div class="top"><label for="cspeed">Velocidad de la luz (escala)</label><span class="val" id="cspeed-v"></span></div>
+      <input type="range" id="cspeed" min="80" max="400" step="10" value="200">
+    </div>
+    <div class="row">
+      <div class="top"><label for="qsrc">Carga fuente Q</label><span class="val" id="qsrc-v">+1</span></div>
+      <input type="range" id="qsrc" min="-3" max="3" step="0.5" value="1">
+    </div>
+    <div class="actions" style="grid-template-columns:1fr">
+      <button class="btn" id="qflip">Invertir el signo de la carga fuente</button>
+      <button class="btn" id="q0flip" >q₀ = +1 nC · invertir signo</button>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="stop">Detener carga</button>
+      <button class="btn" id="pause">Pausa</button>
+      <button class="btn" id="reset">Reiniciar</button>
+    </div>
+    </details>
+    <details id="d-highlight" open>
+    <summary>Mostrar</summary>
+    <div>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-zones" checked> Zonas cercana, intermedia y lejana</label>
+        <label><input type="checkbox" id="t-detach" checked> Campo que se desprende</label>
+        <label><input type="checkbox" id="t-vec"> Vectores de campo E</label>
+        <label><input type="checkbox" id="t-pot"> Potencial: equipotenciales y gráfico V</label>
+        <label><input type="checkbox" id="t-shade"> Sombrear el potencial (+ rojo, − azul)</label>
+        <label><input type="checkbox" id="t-gradgrid"> Gradiente ∇V en todo el plano</label>
+        <label><input type="checkbox" id="t-grad"> Gradiente ∇V en q₀, con su cálculo</label>
+        <label><input type="checkbox" id="t-probe" checked> Carga de prueba q₀ (sonda)</label>
+        <label><input type="checkbox" id="t-tags" checked> Etiquetas con valores</label>
+      </div>
+      <span class="lbl" style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 0">Aspecto de los vectores y textos</span>
+      <div class="row">
+        <div class="top"><label for="scale">Escala de las flechas</label><span class="val" id="scale-v">×1,00</span></div>
+        <input type="range" id="scale" min="-1" max="2" step="0.05" value="0">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gsize">Tamaño de los vectores de la grilla</label><span class="val" id="gsize-v">×1,00</span></div>
+        <input type="range" id="gsize" min="0.3" max="3" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gmin">Intensidad de los vectores de la grilla</label><span class="val" id="gmin-v">10 %</span></div>
+        <input type="range" id="gmin" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gw">Grosor de los vectores</label><span class="val" id="gw-v">×1,00</span></div>
+        <input type="range" id="gw" min="0.6" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gtxt">Tamaño del texto en el lienzo</label><span class="val" id="gtxt-v">×1,20</span></div>
+        <input type="range" id="gtxt" min="0.8" max="2" step="0.05" value="1.2">
+      </div>
+    </div>
+    <div class="legend" aria-label="Referencias de color">
+      <div><span class="sw" style="background:var(--near-fill)"></span>Zona cercana: r &lt; λ/2π</div>
+      <div><span class="sw" style="background:var(--mid-fill)"></span>Zona intermedia: λ/2π &lt; r &lt; λ</div>
+      <div><span class="sw" style="background:var(--far-fill)"></span>Zona lejana: r &gt; λ</div>
+      <div><span class="sw line" style="background:var(--field)"></span>Campo radial, ligado a la carga</div>
+      <div><span class="sw line" style="background:var(--rad)"></span>Campo transversal, desprendido</div>
+    </div>
+    </details>
+    <details id="d-read" open>
+    <summary>Ecuaciones en vivo</summary>
+    <div class="read" id="read" aria-live="off"></div>
+    <div id="vchart-wrap" hidden>
+      <span class="lbl" style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 0">Potencial a lo largo de la dirección de E en q₀</span>
+      <canvas id="vchart"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--pot)"></i>V</span><span><i class="ln" style="border-color:var(--grad);border-top-style:dashed"></i>Tangente: ∂V/∂s</span><span><i class="ln" style="border-color:var(--field);border-top-style:dotted"></i>Pendiente −E</span></div>
+    </div>
+    </details>
+    <details id="d-theory">
+    <summary>Teoría y qué observar</summary>
+    <div class="note">
+      <p><b>¿Qué es "desprenderse"?</b> Mientras la carga se mueve a velocidad constante, sus líneas de campo la acompañan: siempre apuntan hacia ella y se "reacomodan" con su movimiento. Ese campo está ligado a la carga.</p>
+      <p>Cuando la carga acelera, la noticia del cambio solo puede viajar a c. Las líneas de afuera todavía no se enteraron y siguen apuntando a donde estaba la carga antes. Para unir la parte vieja con la nueva, la línea se dobla de costado: ese quiebre transversal (en naranja) es la onda.</p>
+      <p>Una vez formado, el quiebre sigue viajando hacia afuera aunque la carga se frene o vuelva atrás. Ya no depende de lo que haga la carga: se desprendió y se lleva energía. Probá "Detener carga" en modo lineal y mirá cómo el pulso naranja se aleja solo.</p>
+      <p>En la <b>zona cercana</b> domina el campo ligado, que va y viene con la carga. En la <b>zona lejana</b> casi todo lo que llega es campo desprendido. La intermedia es la transición. Las zonas aparecen en los modos sinusoidal y circular, porque dependen de la longitud de onda λ = c/f.</p>
+      <p><b style="color:var(--pot)">Potencial retardado.</b> Con la carga en movimiento, cada punto "ve" a la carga donde estaba en el tiempo retardado t_r, cuando salió la señal que recién llega. El potencial de Liénard-Wiechert es V = Q / (κ·R), con R la distancia a esa posición retardada y κ = 1 − n̂·β.</p>
+      <p><b>E ya no es −∇V.</b> En electrostática E = −∇V. Con cargas en movimiento aparece el potencial vector A, y E = −∇V − ∂A/∂t. Prendé el gradiente y la sonda: cerca de la carga, −∇V y E casi coinciden; en la zona de radiación difieren, y esa diferencia es −∂A/∂t. La parte de E que se desprende (radiación) cae como 1/R, más lento que la parte ligada (1/R²): por eso domina lejos.</p>
+      <p><b>Unidades.</b> La simulación mide en píxeles y c en px/s, así que V y E se dan en unidades arbitrarias (u.a.). Importan las proporciones y las comparaciones, no los valores absolutos.</p>
+      <p><b>Código de colores.</b> <b style="color:var(--field)">E, campo</b> · <b style="color:var(--rad)">parte desprendida de E</b> · <b style="color:var(--pot)">V, potencial</b> · <b style="color:var(--grad)">∇V, gradiente</b> · <b style="color:var(--test)">q₀, carga de prueba</b>.</p>
+      <p><b>Qué observar.</b> Con velocidad constante las líneas salen rectas desde la posición actual. Al frenar, aparece un pulso transversal que se aleja a c: es la radiación de frenado (bremsstrahlung).</p>
+      <p>El pulso es más intenso en dirección perpendicular a la aceleración y nulo a lo largo de ella, como en la radiación dipolar.</p>
+    </div>
+    </details>
+    <footer class="credit">Simulación creada por <b>María del Mar Serra</b><br>UTN · Facultad Regional Tucumán · Generada con Claude
+      <p>Basada en la simulación <a href="https://phet.colorado.edu/es/simulations/radiating-charge" target="_blank" rel="noopener">«Carga radiante»</a> de <a href="https://phet.colorado.edu/es/" target="_blank" rel="noopener">PhET Interactive Simulations</a>, University of Colorado Boulder. Este simulador es independiente: no está afiliado ni respaldado por PhET.</p>
+      <p><b>Aviso.</b> Simulador hecho con fines educativos. Usa aproximaciones numéricas y simplificaciones, y puede contener errores o incongruencias. No reemplaza a la bibliografía de la cátedra ni a las simulaciones originales.</p>
+    </footer>
+  </aside>
+</div>
+
+<script>
+(()=>{
+var GV={size:1.5,min:.1,w:1,txt:1.2};
+// carga de prueba: borde amarillo (identifica a q₀) y símbolo rojo + o azul − (su signo)
+function q0Glyph(x,y,s,T){const r=10;ctx.fillStyle=T.card;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle=T.test;ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+  ctx.strokeStyle=s>0?T.pos:T.neg;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x-4.5,y);ctx.lineTo(x+4.5,y);if(s>0){ctx.moveTo(x,y-4.5);ctx.lineTo(x,y+4.5);}ctx.stroke();}
+const q0txt=()=>'q₀ = '+(S.q0s>0?'+':'−')+'1 nC';
+const cv=document.getElementById('cv'),stage=document.getElementById('stage');let ctx=cv.getContext('2d');
+const pc=document.createElement('canvas'),pcx=pc.getContext('2d');let pf=0,pW=0,pH=0;
+const $=id=>document.getElementById(id);
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(window.devicePixelRatio||1,2);const r=stage.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);}
+new ResizeObserver(resize).observe(stage);resize();
+
+const S={scale:2.5,q0s:1,qsrc:1,show:{vec:false,pot:false,shade:false,gradgrid:false,grad:false,probe:true,tags:true},probe:{x:0,y:0},pdrag:false,zones:true,detach:true,mode:'linear',speed:.6,amp:50,freq:.6,n:32,c:200,paused:false,t:0,
+  x:0,y:0,vx:0,vy:0,stopped:false,hist:[],drag:null,last:null,cx:0,cy:0};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function centre(){S.cx=W/2;S.cy=H/2;if(!S.probe.x){S.probe.x=W/2+Math.min(260,W*.3);S.probe.y=H/2-Math.min(150,H*.25);}}
+function reset(){centre();S.t=0;S.hist=[];S.stopped=false;S.vx=S.vy=0;
+  if(S.mode==='linear'){S.x=Math.max(40,W*.12);S.y=H/2;S.vx=S.speed*S.c;}
+  else{S.x=S.cx;S.y=S.cy;}
+  // precarga: la carga estuvo en reposo (o en su estado inicial) desde siempre
+  S.hist.push({t:-1e6,x:S.x,y:S.y,vx:S.vx,vy:S.vy});
+  ui();}
+
+function step(dt){
+  S.t+=dt;const c=S.c,t=S.t;
+  if(S.mode==='linear'){
+    if(!S.stopped){S.vx=S.speed*c;S.x+=S.vx*dt;if(S.x>W-30)stopCharge();}
+  }else if(S.mode==='sine'){
+    const w=2*Math.PI*S.freq;let A=S.amp;if(A*w>.95*c)A=.95*c/w;
+    if(S.stopped){S.vx=S.vy=0;}else{S.x=S.cx;S.y=S.cy+A*Math.sin(w*t);S.vx=0;S.vy=A*w*Math.cos(w*t);}
+  }else if(S.mode==='circ'){
+    const w=2*Math.PI*S.freq;let A=S.amp;if(A*w>.95*c)A=.95*c/w;
+    if(S.stopped){S.vx=S.vy=0;}else{S.x=S.cx+A*Math.cos(w*t);S.y=S.cy+A*Math.sin(w*t);S.vx=-A*w*Math.sin(w*t);S.vy=A*w*Math.cos(w*t);}
+  }else if(S.mode==='manual'){
+    if(S.drag){let dx=S.drag.x-S.x,dy=S.drag.y-S.y;const d=Math.hypot(dx,dy),max=.95*c*dt;
+      if(d>max){dx*=max/d;dy*=max/d;}S.x+=dx;S.y+=dy;S.vx=dx/dt;S.vy=dy/dt;}
+    else{S.vx=S.vy=0;}
+  }
+  S.hist.push({t,x:S.x,y:S.y,vx:S.vx,vy:S.vy});
+  const maxAge=Math.hypot(W,H)/c+.5;
+  while(S.hist.length>2&&S.hist[1].t<t-maxAge)S.hist.shift();
+}
+
+// dirección de la línea k en el laboratorio, emitida con velocidad v (aberración relativista)
+function dirs(n,vx,vy,c){
+  const bx=vx/c,by=vy/c,b=Math.hypot(bx,by),out=new Array(n);
+  const g=1/Math.sqrt(Math.max(1e-6,1-b*b)),ux=b?bx/b:1,uy=b?by/b:0;
+  for(let k=0;k<n;k++){const a=2*Math.PI*k/n,nx=Math.cos(a),ny=Math.sin(a);
+    if(b<1e-4){out[k]=[nx,ny];continue;}
+    const par=nx*ux+ny*uy,px=nx-par*ux,py=ny-par*uy,den=1+b*par;
+    const lp=(par+b)/den,lx=lp*ux+px/(g*den),ly=lp*uy+py/(g*den),m=Math.hypot(lx,ly);
+    out[k]=[lx/m,ly/m];}
+  return out;}
+
+// ---------- campo y potencial retardados (Liénard-Wiechert), en unidades arbitrarias ----------
+let Q=1000; // carga fuente en unidades arbitrarias (1000 × el valor del control)
+function retarded(x,y){const h=S.hist,c=S.c,t=S.t;let first=(h.length>1&&h[0].t<-1e5)?1:0;
+  const g=i=>c*(t-h[i].t)-Math.hypot(x-h[i].x,y-h[i].y);
+  const ext=e=>{const dx=x-e.x,dy=y-e.y,T=t-e.t,v2=e.vx*e.vx+e.vy*e.vy,a=v2-c*c,b=2*(dx*e.vx+dy*e.vy-c*c*T),cc=dx*dx+dy*dy-c*c*T*T;
+    let tau;if(Math.abs(a)<1e-9)tau=-cc/b;else{const D=Math.max(0,b*b-4*a*cc),r1=(-b-Math.sqrt(D))/(2*a),r2=(-b+Math.sqrt(D))/(2*a);tau=Math.max(r1,r2);}
+    tau=Math.max(0,tau);return{x:e.x-e.vx*tau,y:e.y-e.vy*tau,vx:e.vx,vy:e.vy,ax:0,ay:0,tr:e.t-tau};};
+  if(h.length-first<2)return ext(h[h.length-1]);
+  if(g(first)<0)return ext(h[first]);
+  let lo=first,hi=h.length-1;if(g(hi)>=0)return{x:h[hi].x,y:h[hi].y,vx:h[hi].vx,vy:h[hi].vy,ax:0,ay:0,tr:h[hi].t};
+  while(hi-lo>1){const m=(lo+hi)>>1;if(g(m)>=0)lo=m;else hi=m;}
+  const a=h[lo],b=h[hi],ga=g(lo),gb=g(hi),f=ga/(ga-gb||1),dt=(b.t-a.t)||1e-9;
+  return{x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,vx:a.vx+(b.vx-a.vx)*f,vy:a.vy+(b.vy-a.vy)*f,ax:(b.vx-a.vx)/dt,ay:(b.vy-a.vy)/dt,tr:a.t+(b.t-a.t)*f};}
+function lw(x,y){const r=retarded(x,y),c=S.c,Rx=x-r.x,Ry=y-r.y,R=Math.max(Math.hypot(Rx,Ry),6),nx=Rx/R,ny=Ry/R,bx=r.vx/c,by=r.vy/c,
+  dbx=r.ax/c,dby=r.ay/c,k=1-(nx*bx+ny*by),k3=k*k*k,b2=bx*bx+by*by,ndb=nx*dbx+ny*dby;
+  const evx=Q*(nx-bx)*(1-b2)/(k3*R*R),evy=Q*(ny-by)*(1-b2)/(k3*R*R),erx=Q*((nx-bx)*ndb-dbx*k)/(c*k3*R),ery=Q*((ny-by)*ndb-dby*k)/(c*k3*R);
+  return{V:Q/(k*R),ex:evx+erx,ey:evy+ery,evx,evy,erx,ery,R,k,tr:r.tr};}
+function gradAt(x,y){const h=2;return[(lw(x+h,y).V-lw(x-h,y).V)/(2*h),(lw(x,y+h).V-lw(x,y-h).V)/(2*h)];} // en coordenadas de pantalla
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(v,d=3){if(!isFinite(v))return'–';if(Math.abs(v)<1e-12)return'0';const e=Math.floor(Math.log10(Math.abs(v)));
+  if(e>=-2&&e<=3)return v.toFixed(Math.max(0,d-1-e)).replace('.',',');let ee=e,str=(v/10**ee).toFixed(d-1);if(Math.abs(parseFloat(str))>=10){ee++;str=(v/10**ee).toFixed(d-1);}
+  return str.replace('.',',')+' × 10'+String(ee).split('').map(c=>SUP[c]).join('');}
+const MS=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],[[3,0],[2,1]],[[0,2]],[[3,0]],[[3,0]],[[0,2]],[[0,1],[3,2]],[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
+function rgba(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');const n=parseInt(hex,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function arrow(x,y,dx,dy,col,w=1.5){const L=Math.hypot(dx,dy);if(L<2)return;w*=GV.w;const ux=dx/L,uy=dy/L,hh=Math.min(8,3+L*.3);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx-ux*hh*.8,y+dy-uy*hh*.8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx-ux*hh-uy*hh*.5,y+dy-uy*hh+ux*hh*.5);ctx.lineTo(x+dx-ux*hh+uy*hh*.5,y+dy-uy*hh-ux*hh*.5);ctx.closePath();ctx.fill();}
+let TAGS=[];
+function tag(x,y,ux,uy,text,col){TAGS.push({x,y,ux,uy,text,col});}
+function drawTags(T){if(!S.show.tags)return;ctx.font='500 '+(11.5*GV.txt).toFixed(1)+'px '+T.mono;const placed=[];
+  for(const t of TAGS){const w=ctx.measureText(t.text).width+12,h=Math.round(20*GV.txt);let bx=t.x+t.ux*(w/2+10)-w/2,by=t.y+t.uy*(h/2+10)-h/2;
+    bx=Math.min(Math.max(bx,4),W-w-4);by=Math.min(Math.max(by,4),H-h-4);
+    for(const p of placed)if(bx<p.x+p.w&&bx+w>p.x&&by<p.y+p.h&&by+h>p.y)by=p.y+p.h+3;placed.push({x:bx,y:by,w,h});
+    ctx.fillStyle=T.card;ctx.strokeStyle=t.col;ctx.lineWidth=1.2;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,10);else ctx.rect(bx,by,w,h);ctx.fill();ctx.stroke();
+    ctx.fillStyle=T.fg;ctx.textBaseline='middle';ctx.fillText(t.text,bx+6,by+h/2+.5);ctx.textBaseline='alphabetic';}}
+const vlev=()=>[30,45,65,90,130,180,250,350,500].map(r=>Q/r);
+function drawPotential(T){if((pf++)%3&&pW===W&&pH===H&&!S.paused&&pc.width){ctx.drawImage(pc,0,0,W,H);return;}
+  if(S.paused&&pW===W&&pH===H&&pc.width&&pf%30){ctx.drawImage(pc,0,0,W,H);return;}
+  pc.width=W*dpr;pc.height=H*dpr;pcx.setTransform(dpr,0,0,dpr,0,0);pcx.clearRect(0,0,W,H);pW=W;pH=H;const main=ctx;ctx=pcx;try{drawPotentialRaw(T);}finally{ctx=main;}ctx.drawImage(pc,0,0,W,H);}
+function drawPotentialRaw(T){const cs=14,nx=Math.ceil(W/cs)+1,ny=Math.ceil(H/cs)+1,G=new Float64Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)G[j*nx+i]=lw(i*cs,j*cs).V;
+  if(S.show.shade){const mx=Math.abs(Q)/30;for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=(G[j*nx+i]+G[j*nx+i+1]+G[(j+1)*nx+i]+G[(j+1)*nx+i+1])/4;
+    ctx.fillStyle=rgba(v>0?T.pos:T.neg,Math.min(1,Math.sqrt(Math.abs(v)/mx))*.3);ctx.fillRect(i*cs,j*cs,cs,cs);}}
+  ctx.lineWidth=1.2;ctx.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;
+  for(const L of vlev()){ctx.strokeStyle=T.pot;ctx.setLineDash([3,3]);ctx.beginPath();let best=null;
+    for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=[G[j*nx+i],G[j*nx+i+1],G[(j+1)*nx+i+1],G[(j+1)*nx+i]];
+      const k=(v[0]>L)<<3|(v[1]>L)<<2|(v[2]>L)<<1|(v[3]>L);if(!k||k===15)continue;const x0=i*cs,y0=j*cs,f=(a,b)=>(L-a)/(b-a);
+      const P=e=>e===0?[x0+cs*f(v[0],v[1]),y0]:e===1?[x0+cs,y0+cs*f(v[1],v[2])]:e===2?[x0+cs*f(v[3],v[2]),y0+cs]:[x0,y0+cs*f(v[0],v[3])];
+      for(const[a,b]of MS[k]){const p=P(a),q=P(b);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;if(mx<W-70&&my>40&&my<H-30&&(!best||my<best[1]))best=[mx,my];}}
+    ctx.stroke();ctx.setLineDash([]);
+    if(best){const t=sci(L,2)+' u.a.',w=ctx.measureText(t).width+6;ctx.fillStyle=T.canvas;ctx.fillRect(best[0]+3,best[1]-7,w,14);ctx.fillStyle=T.pot;ctx.fillText(t,best[0]+6,best[1]+4);}}}
+function drawVecGrid(T,grad){const sp=36,o=grad?sp:sp/2,Eref=Math.abs(Q)/1e4;
+  for(let y=o;y<H;y+=sp)for(let x=o;x<W;x+=sp){if(Math.hypot(x-S.x,y-S.y)<20)continue;let vx,vy;
+    if(grad){const g=gradAt(x,y);vx=g[0];vy=g[1];}else{const e=lw(x,y);vx=e.ex;vy=e.ey;}
+    const m=Math.hypot(vx,vy);if(!(m>0))continue;ctx.globalAlpha=Math.min(1,Math.max(GV.min,.3+.5*Math.log10(m/Eref)));arrow(x-vx/m*7*GV.size,y-vy/m*7*GV.size,vx/m*14*GV.size,vy/m*14*GV.size,grad?T.grad:T.field,1.4);}
+  ctx.globalAlpha=1;}
+let rframe=0;
+function probeStuff(T){const p=S.probe,e=lw(p.x,p.y),Em=Math.hypot(e.ex,e.ey);
+  if(Em>0){const L=Math.min(420,Math.max(10,40*Math.log10(1+Em/(Math.abs(Q)/1e4))*S.scale)),ux=e.ex/Em,uy=e.ey/Em;arrow(p.x,p.y,ux*L,uy*L,T.field,3);tag(p.x+ux*L,p.y+uy*L,ux,uy,'E = '+sci(Em)+' u.a.',T.field);
+    {const fs=S.q0s*.65;ctx.setLineDash([5,3]);arrow(p.x+uy*6,p.y-ux*6,ux*L*fs,uy*L*fs,T.force,2.2);ctx.setLineDash([]);tag(p.x+uy*6+ux*L*fs,p.y-ux*6+uy*L*fs,uy,-ux,'F = q₀E = '+sci(Em)+' u.a.',T.force);}
+    const Er=Math.hypot(e.erx,e.ery);if(Er>Em*.02){const Lr=L*Er/Em;arrow(p.x,p.y,e.erx/Er*Lr,e.ery/Er*Lr,T.rad,2);}}
+  let g=null;if(S.show.grad){g=gradAt(p.x,p.y);const gm=Math.hypot(g[0],g[1]);if(gm>0){const L=Math.min(420,Math.max(10,40*Math.log10(1+gm/(Math.abs(Q)/1e4))*S.scale)),ux=g[0]/gm,uy=g[1]/gm;arrow(p.x,p.y,ux*L,uy*L,T.grad,3);
+    const tx=-uy,ty=ux,s=30;ctx.strokeStyle=T.pot;ctx.lineWidth=1.6;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(p.x-tx*s,p.y-ty*s);ctx.lineTo(p.x+tx*s,p.y+ty*s);ctx.stroke();ctx.setLineDash([]);
+    tag(p.x+ux*L,p.y+uy*L,ux,uy,'∇V = '+sci(gm)+' u.a.',T.grad);}}
+  if(S.show.pot)tag(p.x,p.y,0,1,'V = '+sci(e.V)+' u.a.',T.pot);
+  q0Glyph(p.x,p.y,S.q0s,T);
+  ctx.fillStyle=T.test;ctx.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText(q0txt(),p.x+10,p.y-10);
+  if((rframe++)%6)return;
+  const Ev=Math.hypot(e.evx,e.evy),Er=Math.hypot(e.erx,e.ery);if(!g)g=gradAt(p.x,p.y);const gm=Math.hypot(g[0],g[1]),dA=Math.hypot(e.ex+g[0],e.ey+g[1]);
+  $('read').innerHTML=`<h3>En la carga de prueba q₀</h3>
+  <div class="f">Tiempo retardado: t_r = ${(e.tr).toFixed(2).replace('.',',')} s (la señal tardó ${(S.t-e.tr).toFixed(2).replace('.',',')} s)<br>R = ${Math.round(e.R)} px · κ = 1 − n̂·β = ${e.k.toFixed(3).replace('.',',')}</div>
+  <div class="f" style="color:var(--pot)">V = Q / (κ·R) = ${Math.round(Q)} / (${e.k.toFixed(3).replace('.',',')} · ${Math.round(e.R)}) = <b>${sci(e.V)} u.a.</b></div>
+  <div class="f">E = E_ligado + E_radiación<br>|E_ligado| = ${sci(Ev)} (∝ 1/R²)<br><span style="color:var(--rad)">|E_radiación| = ${sci(Er)} (∝ 1/R)</span><br>|E| = <b>${sci(Em)} u.a.</b><br><span style="color:var(--force)">F = q₀·E, con q₀ ${S.q0s>0?'positiva: igual sentido que E':'negativa: sentido opuesto a E'}</span><br>Peso de la radiación: |E_rad| / (|E_lig| + |E_rad|) = ${Ev+Er?Math.round(Er/(Ev+Er)*100):0} %</div>
+  ${S.show.grad||S.show.pot?`<div class="f" style="color:var(--grad)">|∇V| = <b>${sci(gm)} u.a.</b> (diferencias finitas, h = 2 px)</div>
+  <div class="f">E = −∇V − ∂A/∂t<br>|E + ∇V| = |∂A/∂t| = <b>${sci(dA)} u.a.</b> (comparado con |E| = ${sci(Em)})<br>${dA<Em*.1?'Acá E ≈ −∇V: vale la idea electrostática.':'Acá E ≠ −∇V: pesa el potencial vector A.'}</div>`:''}`;}
+function vchart(T){const on=S.show.pot&&S.show.probe;$('vchart-wrap').hidden=!on;if(!on||rframe%6!==1)return;const c=$('vchart'),w=c.clientWidth,h=c.clientHeight;if(!w)return;
+  c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.font='11px '+T.mono;
+  const p=S.probe,e=lw(p.x,p.y),Em=Math.hypot(e.ex,e.ey)||1,ux=e.ex/Em,uy=e.ey/Em,x0=-120,x1=120,N=120,xs=[],vs=[];
+  for(let i=0;i<=N;i++){const s=x0+(x1-x0)*i/N;xs.push(s);vs.push(lw(p.x+ux*s,p.y+uy*s).V);}
+  const srt=[...vs].sort((a,b)=>a-b);let lo=srt[3],hi=srt[N-3];const V0=e.V;lo=Math.min(lo,V0);hi=Math.max(hi,V0);if(hi-lo<1e-9){hi+=1;lo-=1;}const pad=(hi-lo)*.12;lo-=pad;hi+=pad;
+  const L=52,R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=s=>L+(s-x0)/(x1-x0)*pw,Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph;
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.lineTo(L+pw,Tp+ph);g.stroke();
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(sci(hi,2),L-4,Tp+9);g.fillText(sci(lo,2),L-4,Tp+ph);g.textAlign='center';[-100,-50,0,50,100].forEach(s=>g.fillText(s,X(s),h-8));
+  g.textAlign='right';g.fillText('s (px) a lo largo de E',L+pw,Tp+ph-6);g.textAlign='left';
+  g.save();g.beginPath();g.rect(L,Tp,pw,ph);g.clip();g.strokeStyle=T.pot;g.lineWidth=2;g.beginPath();xs.forEach((s,i)=>{const y=Y(Math.max(lo,Math.min(hi,vs[i])));i?g.lineTo(X(s),y):g.moveTo(X(s),y);});g.stroke();
+  const gs=(lw(p.x+ux*2,p.y+uy*2).V-lw(p.x-ux*2,p.y-uy*2).V)/4,sp=30;
+  g.strokeStyle=T.grad;g.lineWidth=1.8;g.setLineDash([5,4]);g.beginPath();g.moveTo(X(-sp),Y(V0-gs*sp));g.lineTo(X(sp),Y(V0+gs*sp));g.stroke();
+  g.strokeStyle=T.field;g.setLineDash([2,3]);g.beginPath();g.moveTo(X(-sp),Y(V0+Em*sp));g.lineTo(X(sp),Y(V0-Em*sp));g.stroke();g.setLineDash([]);
+  g.fillStyle=T.test;g.beginPath();g.arc(X(0),Y(V0),4.5,0,7);g.fill();g.restore();}
+
+function draw(){
+  const css=getComputedStyle(document.documentElement);
+  const cField=css.getPropertyValue('--field').trim(),cCharge=css.getPropertyValue('--charge').trim(),cBg=css.getPropertyValue('--canvas').trim();
+  const T={};['canvas','fg','muted','line','card','field','rad','pot','grad','test','neg','force'].forEach(k=>T[k]=css.getPropertyValue('--'+k).trim());T.pos=cCharge;T.mono=css.getPropertyValue('--mono');TAGS=[];
+  ctx.fillStyle=cBg;ctx.fillRect(0,0,W,H);
+  const n=S.n,c=S.c,t=S.t,h=S.hist,L=h.length;
+  // submuestreo para no dibujar todos los cuadros
+  const stride=Math.max(1,Math.floor(L/220));
+  const pts=[];
+  for(let i=L-1;i>=0;i-=stride){const e=h[i],r=c*(t-Math.max(e.t,t-1e4));pts.push({e,r,d:dirs(n,e.vx,e.vy,c)});}
+  if(pts[pts.length-1].e!==h[0]){const e=h[0];pts.push({e,r:c*(t-e.t),d:dirs(n,e.vx,e.vy,c)});}
+  const cRad=css.getPropertyValue('--rad').trim();
+  const osc=S.mode==='sine'||S.mode==='circ';
+  // zonas cercana / intermedia / lejana, centradas en el centro de oscilación
+  if(S.zones&&osc){
+    const lam=c/S.freq,rn=lam/(2*Math.PI),rf=lam;
+    ctx.fillStyle=css.getPropertyValue('--far-fill').trim();ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=css.getPropertyValue('--mid-fill').trim();ctx.beginPath();ctx.arc(S.cx,S.cy,rf,0,7);ctx.fill();
+    ctx.fillStyle=css.getPropertyValue('--near-fill').trim();ctx.beginPath();ctx.arc(S.cx,S.cy,rn,0,7);ctx.fill();
+    const zl=css.getPropertyValue('--zone-line').trim();
+    ctx.strokeStyle=zl;ctx.lineWidth=1;ctx.setLineDash([5,5]);
+    for(const r of [rn,rf]){ctx.beginPath();ctx.arc(S.cx,S.cy,r,0,7);ctx.stroke();}
+    ctx.setLineDash([]);ctx.fillStyle=zl;ctx.font='500 '+(12*GV.txt).toFixed(1)+'px '+css.getPropertyValue('--mono');
+    const a=-Math.PI*0.78,lab=(t,r)=>{ctx.fillText(t,S.cx+r*Math.cos(a)+6,S.cy+r*Math.sin(a)-6);};
+    lab('cercana',rn);lab('intermedia',(rn+rf)/2+12);lab('lejana',rf+18);
+  }
+  if(S.show.pot)drawPotential(T);
+  if(S.show.vec)drawVecGrid(T,false);
+  if(S.show.gradgrid)drawVecGrid(T,true);
+  // cada tramo se colorea según su ángulo respecto de la dirección radial (desde la posición retardada)
+  const cols=[0,.35,.7,1].map(f=>mix(cField,cRad,f)),widths=[1.3,1.6,2,2.5];
+  const buckets=[[],[],[],[]];
+  const R=Math.hypot(W,H)*1.2;
+  for(let k=0;k<n;k++){let px=S.x,py=S.y;
+    for(const p of pts){const rr=Math.min(p.r,R),x=p.e.x+rr*p.d[k][0],y=p.e.y+rr*p.d[k][1];
+      const sx=x-px,sy=y-py,sl=Math.hypot(sx,sy);let b=0;
+      if(S.detach&&sl>.5){const f=1-Math.abs((sx*p.d[k][0]+sy*p.d[k][1])/sl);b=f<.13?0:f<.43?1:f<.74?2:3;}
+      buckets[b].push(px,py,x,y);px=x;py=y;if(p.r>R)break;}}
+  ctx.lineCap='round';
+  buckets.forEach((s,b)=>{if(!s.length)return;ctx.strokeStyle=cols[b];ctx.lineWidth=widths[b];ctx.beginPath();
+    for(let i=0;i<s.length;i+=4){ctx.moveTo(s[i],s[i+1]);ctx.lineTo(s[i+2],s[i+3]);}ctx.stroke();});
+  $('lam-w').hidden=!osc;if(osc)$('lam').textContent=Math.round(c/S.freq)+' px';
+  // carga
+  ctx.fillStyle=Q>0?cCharge:T.neg;ctx.beginPath();ctx.arc(S.x,S.y,9+Math.abs(S.qsrc)*2,0,7);ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2.2;ctx.beginPath();
+  ctx.moveTo(S.x-5,S.y);ctx.lineTo(S.x+5,S.y);if(Q>0){ctx.moveTo(S.x,S.y-5);ctx.lineTo(S.x,S.y+5);}ctx.stroke();
+  if(S.show.probe){probeStuff(T);vchart(T);}else{$('vchart-wrap').hidden=true;if((rframe++)%6===0)$('read').innerHTML='<div class="f">Prendé la carga de prueba q₀ para ver las ecuaciones en un punto.</div>';}
+  drawTags(T);
+  $('beta').textContent=(Math.hypot(S.vx,S.vy)/c).toFixed(2);
+  $('time').textContent=t.toFixed(1);
+}
+
+function mix(a,b,f){const h=s=>{s=s.replace('#','');if(s.length===3)s=s.split('').map(x=>x+x).join('');return[0,2,4].map(i=>parseInt(s.slice(i,i+2),16));};
+  const A=h(a),B=h(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*f)).join(',')+')';}
+let prev=performance.now();
+function loop(now){let dt=Math.min(.05,(now-prev)/1000);prev=now;
+  if(!S.paused){const sub=2;for(let i=0;i<sub;i++)step(dt/sub*(reduce?.5:1));}
+  draw();requestAnimationFrame(loop);}
+
+function stopCharge(){S.stopped=true;S.vx=S.vy=0;ui();}
+function ui(){
+  const m=S.mode;
+  document.querySelectorAll('.modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===m));
+  $('r-speed').hidden=m!=='linear';$('r-amp').hidden=!(m==='sine'||m==='circ');$('r-freq').hidden=!(m==='sine'||m==='circ');
+  $('stop').disabled=m==='manual'||S.stopped;$('stop').textContent=S.stopped?'Carga detenida':'Detener carga';
+  $('speed-v').textContent=S.speed.toFixed(2)+' c';$('amp-v').textContent=S.amp+' px';
+  $('freq-v').textContent=S.freq.toFixed(2)+' Hz';$('nlines-v').textContent=S.n;$('cspeed-v').textContent=S.c+' px/s';
+  $('pause').textContent=S.paused?'Continuar':'Pausa';
+  $('hint').textContent=m==='manual'?'Arrastrá la carga. Su velocidad se limita a 0,95 c.':m==='linear'?'La carga se detiene sola al llegar al borde.':'';
+}
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;reset();});
+const bind=(id,key,parse=parseFloat,rst=false)=>{$(id).oninput=e=>{S[key]=parse(e.target.value);if(rst)reset();else ui();};};
+bind('speed','speed');bind('amp','amp',parseInt);bind('freq','freq');bind('nlines','n',parseInt);bind('cspeed','c',parseInt,true);
+$('t-zones').onchange=e=>{S.zones=e.target.checked;};
+$('scale').oninput=e=>{S.scale=2.5*10**parseFloat(e.target.value);$('scale-v').textContent='×'+(S.scale/2.5).toFixed(2).replace('.',',');draw();};
+$('q0flip').onclick=()=>{S.q0s=-S.q0s;$('q0flip').textContent=`q₀ = ${S.q0s>0?'+':'−'}1 nC · invertir signo`;draw();};
+const setQ=v=>{if(v===0)v=S.qsrc>0?.5:-.5;S.qsrc=v;Q=1000*v;$('qsrc').value=v;$('qsrc-v').textContent=(v>0?'+':'−')+String(Math.abs(v)).replace('.',',');rframe=0;};
+$('qsrc').oninput=e=>setQ(parseFloat(e.target.value));$('qflip').onclick=()=>setQ(-S.qsrc);
+[['t-vec','vec'],['t-pot','pot'],['t-shade','shade'],['t-gradgrid','gradgrid'],['t-grad','grad'],['t-probe','probe'],['t-tags','tags']].forEach(([id,k])=>$(id).onchange=e=>{S.show[k]=e.target.checked;rframe=0;});$('t-detach').onchange=e=>{S.detach=e.target.checked;};
+$('stop').onclick=stopCharge;$('pause').onclick=()=>{S.paused=!S.paused;ui();};$('reset').onclick=reset;
+
+function pos(e){const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button'))return;const p=pos(e);
+  if(S.show.probe&&Math.hypot(p.x-S.probe.x,p.y-S.probe.y)<16){S.pdrag=true;stage.setPointerCapture(e.pointerId);return;}
+  if(Math.hypot(p.x-S.x,p.y-S.y)<30){if(S.mode!=='manual'){S.mode='manual';ui();}S.drag=p;stage.setPointerCapture(e.pointerId);}});
+stage.addEventListener('pointermove',e=>{if(S.pdrag){const p=pos(e);S.probe.x=Math.min(Math.max(p.x,8),W-8);S.probe.y=Math.min(Math.max(p.y,8),H-8);rframe=0;return;}if(S.drag)S.drag=pos(e);});
+const up=()=>{S.drag=null;S.pdrag=false;};stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+
+// panel plegable y secciones recordadas por visitante
+const app=document.querySelector('.app');
+function setPanel(open){app.classList.toggle('collapsed',!open);document.getElementById('show-panel').hidden=open;try{localStorage.setItem('radiante-panel',open?'1':'0');}catch(e){}}
+document.getElementById('hide-panel').onclick=()=>setPanel(false);document.getElementById('show-panel').onclick=()=>setPanel(true);
+try{if(localStorage.getItem('radiante-panel')==='0')setPanel(false);}catch(e){}
+document.querySelectorAll('details').forEach(d=>{const k='radiante-'+d.id;
+  try{const v=localStorage.getItem(k);if(v!==null)d.open=v==='1';}catch(e){}
+  d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(e){}});});
+requestAnimationFrame(()=>{resize();reset();requestAnimationFrame(loop);});
+[['gsize','size',v=>'×'+(v/1.5).toFixed(2).replace('.',','),x=>1.5*parseFloat(x)],['gmin','min',v=>Math.round(v*100)+' %',x=>parseInt(x)/100],['gw','w',v=>'×'+v.toFixed(2).replace('.',','),parseFloat],['gtxt','txt',v=>'×'+v.toFixed(2).replace('.',','),parseFloat]]
+  .forEach(([id,k,fmt,parse])=>{const el=document.getElementById(id);el.oninput=()=>{GV[k]=parse(el.value);document.getElementById(id+'-v').textContent=fmt(GV[k]);try{dirty=true;}catch(_){}draw();};});
+})();
+</script>
+
+<script>window.MDE_SIM={"id": "10.x", "file": "carga-radiante", "title": "Carga radiante"};
+/* Módulo de reportes, común a todos los simuladores.
+   Dentro del catálogo (iframe) envía el reporte a la página principal;
+   abierto suelto, lo guarda en este navegador. */
+(()=>{
+const SIM=window.MDE_SIM||{id:'',file:'',title:document.title};
+const $=id=>document.getElementById(id);
+const css=`
+#mde-rep-btn{font:inherit;font-size:12.5px;font-weight:500;height:32px;padding:0 10px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#mde-rep-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mde-head-btns{display:flex;gap:6px;flex:none}
+#mde-rep{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#mde-rep[hidden]{display:none!important}
+#mde-rep .box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-family:var(--body);font-size:13.5px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+#mde-rep h2{font-size:16px;margin:0;font-weight:600}
+#mde-rep .sub{color:var(--muted);font-size:12.5px;margin:-6px 0 0}
+#mde-rep label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+#mde-rep select,#mde-rep input[type=text],#mde-rep textarea{font:inherit;font-size:13.5px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px}
+#mde-rep textarea{min-height:110px;resize:vertical}
+#mde-rep .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mde-rep .chk{display:flex;gap:8px;align-items:center;font-size:13px}
+#mde-rep details{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:var(--card)}
+#mde-rep summary{cursor:pointer;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+#mde-rep details pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:8px 0 0;color:var(--fg)}
+#mde-rep .acts{display:flex;gap:8px;justify-content:flex-end}
+#mde-rep .acts button{font:inherit;font-size:13px;padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#mde-rep .acts .ok{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+#mde-rep .msg{font-size:12.5px;color:var(--accent);min-height:1em}
+#mde-rep .msg.warn{color:var(--muted)}
+@media (max-width:480px){#mde-rep .row2{grid-template-columns:1fr}}`;
+const st=document.createElement('style');st.textContent=css;document.head?document.head.appendChild(st):document.body.prepend(st);
+// botón en la cabecera del panel
+const head=document.querySelector('aside .head');
+const btn=document.createElement('button');btn.id='mde-rep-btn';btn.type='button';btn.title='Reportar un problema o dejar un comentario sobre este simulador';btn.innerHTML='<span aria-hidden="true">⚑</span> Reportar';
+if(head){const hide=$('hide-panel');const wrap=document.createElement('div');wrap.className='mde-head-btns';if(hide){hide.replaceWith(wrap);wrap.append(btn,hide);}else{wrap.append(btn);head.append(wrap);}}
+// diálogo
+const dlg=document.createElement('div');dlg.id='mde-rep';dlg.hidden=true;dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','mde-rep-t');
+dlg.innerHTML=`<form class="box" id="mde-rep-form">
+  <h2 id="mde-rep-t">Reportar en este simulador</h2>
+  <p class="sub" id="mde-rep-sim"></p>
+  <div class="row2">
+    <label class="f">Tipo<select id="mde-rep-type"><option>Error</option><option>Algo confuso</option><option>Sugerencia</option><option>Comentario</option></select></label>
+    <label class="f">Tu nombre<input type="text" id="mde-rep-author" maxlength="60" placeholder="Opcional"></label>
+  </div>
+  <label class="f">Qué pasó o qué proponés<textarea id="mde-rep-text" maxlength="4000" required placeholder="Por ejemplo: al mover q₀ cerca del cable la flecha de B desaparece."></textarea></label>
+  <label class="chk"><input type="checkbox" id="mde-rep-img" checked> Adjuntar una imagen del lienzo tal como está ahora</label>
+  <details><summary>Configuración que se guarda con el reporte</summary><pre id="mde-rep-cfg"></pre></details>
+  <p class="msg" id="mde-rep-msg"></p>
+  <div class="acts"><button type="button" id="mde-rep-cancel">Cancelar</button><button type="submit" class="ok" id="mde-rep-save">Guardar reporte</button></div>
+</form>`;
+document.body.appendChild(dlg);
+const clean=s=>(s||'').replace(/\s+/g,' ').trim();
+const labOf=el=>{const l=el.id&&document.querySelector(`label[for="${el.id}"]`);if(!l&&el.tagName==='SELECT'){const p=el.previousElementSibling;if(p&&p.classList.contains('lbl'))return clean(p.textContent);}return clean(l?l.textContent:(el.closest('label')?el.closest('label').textContent:(el.getAttribute('aria-label')||el.id)));};
+const shown=el=>!el.closest('[hidden]');
+function snapshot(){const out=[],sec=(s,items)=>{items=items.filter(Boolean);if(items.length)out.push({s,items});};
+  const aside=document.querySelector('aside')||document;
+  sec('Opciones elegidas',[...aside.querySelectorAll('[aria-pressed="true"]'),...document.querySelectorAll('.toolbar [aria-pressed="true"]')].filter(shown).map(b=>clean(b.textContent)).filter((v,i,a)=>a.indexOf(v)===i));
+  const vals=[...aside.querySelectorAll('select')].filter(s=>shown(s)&&!s.closest('#mde-rep')).map(s=>labOf(s)+': '+clean(s.options[s.selectedIndex]&&s.options[s.selectedIndex].text));
+  aside.querySelectorAll('input[type=range]').forEach(r=>{if(!shown(r))return;const v=$(r.id+'-v');vals.push(labOf(r)+': '+clean(v?v.textContent:r.value));});
+  const q=$('q0flip');if(q)vals.push('Carga de prueba: '+clean(q.textContent).replace(/ · invertir signo$/,''));
+  sec('Valores',vals);
+  const cks=[...aside.querySelectorAll('input[type=checkbox]')].filter(shown);
+  sec('Activado',cks.filter(c=>c.checked).map(labOf));sec('Desactivado',cks.filter(c=>!c.checked).map(labOf));
+  const sb=$('sum-box');if(sb&&!sb.hidden&&clean(sb.innerText))sec('Resumen en el lienzo',sb.innerText.split('\n').map(clean));
+  return out;}
+const cfgText=c=>c.map(x=>x.s+':\n'+x.items.map(i=>'  · '+i).join('\n')).join('\n');
+function shot(){try{const c=$('cv');if(!c||!c.width)return null;const w=Math.min(720,c.width),h=Math.round(c.height*w/c.width),t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d');
+  g.fillStyle=getComputedStyle(document.body).backgroundColor||'#fff';g.fillRect(0,0,w,h);g.drawImage(c,0,0,w,h);let d=t.toDataURL('image/jpeg',.72);if(d.length>180000)d=t.toDataURL('image/jpeg',.45);return d.length>230000?null:d;}catch(e){return null;}}
+let CFG=[];
+function open(){CFG=snapshot();$('mde-rep-sim').textContent=(SIM.id?SIM.id+' · ':'')+(SIM.title||document.title);$('mde-rep-cfg').textContent=cfgText(CFG)||'Sin controles.';
+  try{$('mde-rep-author').value=localStorage.getItem('mde-autor')||'';}catch(e){}
+  $('mde-rep-msg').textContent='';$('mde-rep-msg').className='msg';$('mde-rep-save').disabled=false;dlg.hidden=false;setTimeout(()=>$('mde-rep-text').focus(),30);}
+function close(){dlg.hidden=true;btn.focus();}
+btn.addEventListener('click',open);$('mde-rep-cancel').addEventListener('click',close);
+dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close();});
+function saveLocal(r){try{const k='mde-reportes',a=JSON.parse(localStorage.getItem(k)||'[]');a.push(r);try{localStorage.setItem(k,JSON.stringify(a));}catch(e){r.img=null;a[a.length-1]=r;localStorage.setItem(k,JSON.stringify(a));}return true;}catch(e){return false;}}
+const inFrame=(()=>{try{return window.parent&&window.parent!==window;}catch(e){return true;}})();
+$('mde-rep-form').addEventListener('submit',e=>{e.preventDefault();const text=$('mde-rep-text').value.trim();if(!text){$('mde-rep-text').focus();return;}
+  const author=$('mde-rep-author').value.trim();try{localStorage.setItem('mde-autor',author);}catch(_){}
+  const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),simId:SIM.id,simFile:SIM.file,simTitle:SIM.title||document.title,type:$('mde-rep-type').value,author,text,config:CFG,img:$('mde-rep-img').checked?shot():null,created:new Date().toISOString()};
+  $('mde-rep-save').disabled=true;const msg=$('mde-rep-msg');
+  const done=(t,warn)=>{msg.textContent=t;msg.className='msg'+(warn?' warn':'');$('mde-rep-text').value='';setTimeout(()=>{if(!warn)close();},warn?0:1400);$('mde-rep-save').disabled=false;};
+  if(inFrame){let acked=false;const on=ev=>{if(ev.source!==window.parent||!ev.data||ev.data.type!=='mde-report-ack'||ev.data.id!==r.id)return;acked=true;window.removeEventListener('message',on);
+      done(ev.data.where==='shared'?'Reporte guardado. Ya figura en el catálogo.':'Reporte guardado en este navegador. Figura en el catálogo y en el PDF.');};
+    window.addEventListener('message',on);window.parent.postMessage({type:'mde-report',report:r},'*');
+    setTimeout(()=>{if(acked)return;window.removeEventListener('message',on);saveLocal(r)?done('Guardado en este navegador. Abrí el simulador desde el catálogo para que el reporte llegue al PDF.',true):done('No se pudo guardar el reporte.',true);},4000);}
+  else{saveLocal(r)?done('Guardado en este navegador. Para que entre en el PDF, abrí los simuladores desde el catálogo.',true):done('No se pudo guardar: este navegador no permite guardar datos.',true);}
+});
+window.addEventListener('message',ev=>{if(inFrame&&ev.source===window.parent&&ev.data&&ev.data.type==='mde-open-report')open();});
+})();
+</script>
+</html>

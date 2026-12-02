@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Potencial, Trabajo y Dipolo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: lienzo con cargas, puntos A y B y dos caminos; panel estándar (Configuración → Mostrar → Ecuaciones y gráficos → Teoría).
+   Colores según las reglas de la serie: E pizarra, F violeta, q₀ amarillo, V magenta, ∇V lima, ΔV y W marrón, p color del texto. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5b6876; --line:#d3dae1; --card:#f3f6f8; --canvas:#f8fafb; --grid:#e3e8ed;
+  --pos:#d23c3c; --neg:#2f6fd0; --field:#33414f; --flines:#6b7a89; --force:#7b3fbf; --test:#d08a00;
+  --pot:#b0457a; --grad:#5f8f00; --dv:#8b5a2b; --accent:#0f7a6c;
+  --ra-f:rgba(15,138,108,.16); --rb-f:rgba(224,122,16,.15); --rc-f:rgba(123,63,191,.12); --ra:#0f8a6c; --rb:#e07a10; --rc:#7b3fbf;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e; --canvas:#0a0f14; --grid:#18212a;
+  --pos:#ff6b6b; --neg:#6ea8ff; --field:#c9d3dc; --flines:#8796a5; --force:#c39bff; --test:#ffc14d;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --accent:#4fd1bd;
+  --ra-f:rgba(79,209,189,.16); --rb-f:rgba(255,169,77,.14); --rc-f:rgba(195,155,255,.13); --ra:#4fd1bd; --rb:#ffa94d; --rc:#c39bff; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e; --canvas:#0a0f14; --grid:#18212a;
+  --pos:#ff6b6b; --neg:#6ea8ff; --field:#c9d3dc; --flines:#8796a5; --force:#c39bff; --test:#ffc14d;
+  --pot:#f08ac0; --grad:#b5e051; --dv:#d9a66b; --accent:#4fd1bd;
+  --ra-f:rgba(79,209,189,.16); --rb-f:rgba(255,169,77,.14); --rc-f:rgba(195,155,255,.13); --ra:#4fd1bd; --rb:#ffa94d; --rc:#c39bff; color-scheme:dark}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;box-sizing:border-box}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;height:100%;min-height:580px}
+.app.collapsed{grid-template-columns:minmax(0,1fr)}
+.app.collapsed aside{display:none}
+@media (max-width:820px){.app{grid-template-columns:1fr;height:auto}.stage{height:64vh;min-height:380px}}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.stage.drawing{cursor:crosshair}
+.hint{position:absolute;left:12px;top:10px;font-size:12px;color:var(--muted);pointer-events:none;max-width:62%}
+.show-panel{position:absolute;right:10px;top:10px;font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;z-index:2}
+.banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--fg);color:var(--panel);font-size:13px;padding:6px 12px;border-radius:14px;pointer-events:none}
+.work-box{position:absolute;left:12px;bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-family:var(--mono);font-size:12.5px;line-height:1.6;pointer-events:none;font-variant-numeric:tabular-nums}
+.legend-c{position:absolute;right:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:12px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.legend-c div{display:flex;gap:7px;align-items:center}
+.sq{width:12px;height:12px;border-radius:2px;flex:none;border:1.5px solid}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-width:0}
+.head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.45;margin:4px 0 0}
+.icon-btn{font:inherit;font-size:16px;line-height:1;width:32px;height:32px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:15px;letter-spacing:0}
+details[open]>summary::after{content:"−"}
+details[open]>summary{margin-bottom:12px}
+summary:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px;display:block}
+.lbl:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.btn{font:inherit;font-size:13px;padding:8px 8px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.grid4 .btn{font-size:12px;padding:7px 2px}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:500}
+.btn.pos{border-color:var(--pos);color:var(--pos);font-weight:500}
+.btn.neg{border-color:var(--neg);color:var(--neg);font-weight:500}
+.btn.primary{background:var(--test);border-color:var(--test);color:#17202a;font-weight:600}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.row .top{display:flex;justify-content:space-between;font-size:13px}
+.val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.sel-box{display:flex;flex-direction:column;gap:8px;border:1px dashed var(--line);border-radius:5px;padding:10px;margin-top:10px}
+.pathlbl{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0 6px}
+.pathlbl i{width:22px;height:0;border-top:3px solid var(--dv)}
+.pathlbl i.d{border-top-style:dashed}
+.toggles{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.toggles input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.sw{display:inline-block;width:14px;height:3px;border-radius:2px;margin-left:auto;flex:none}
+.read{background:var(--card);border-radius:5px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.read h3{font-size:12px;font-weight:600;margin:0}
+.f{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.f b{color:var(--fg);font-weight:500}
+.eq{border-left:3px solid var(--line);padding-left:8px}
+canvas.chart{width:100%;height:160px;display:block;margin-top:4px}
+.clegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+.clegend span{display:inline-flex;gap:5px;align-items:center}
+.ln{width:16px;height:0;border-top:2px solid}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.note p{margin:0 0 7px}
+.note ol{margin:0 0 7px;padding-left:18px}
+.note li{margin-bottom:5px}
+.note b{color:var(--fg);font-weight:600}
+.formula{font-family:var(--mono);color:var(--fg);background:var(--card);padding:6px 8px;border-radius:4px;display:block;margin:4px 0 8px;text-align:center}
+.credit{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11px;line-height:1.5;color:var(--muted)}
+.credit b{color:var(--fg);font-weight:500}
+.credit a{color:var(--accent);font-weight:500}
+.credit p{margin:8px 0 0}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <button class="show-panel" id="show-panel" hidden>Panel ⟨</button>
+    <div class="hint">Arrastrá las cargas, los puntos A y B y la carga de prueba q₀. Los dos caminos van de A a B.</div>
+    <div class="banner" id="banner" hidden>Dibujá el camino desde A hasta B</div>
+    <div class="work-box" id="work-box"></div>
+    <div class="legend-c" id="legend-c" hidden></div>
+  </div>
+  <aside>
+    <div class="head">
+      <div>
+        <h1>Potencial, Trabajo y Dipolo</h1>
+        <p class="sub">Unidad 1, tema 4: campo conservativo, potencial electrostático y dipolo eléctrico.</p>
+      </div>
+      <button class="icon-btn" id="hide-panel" aria-label="Ocultar panel" title="Ocultar panel">⟩</button>
+    </div>
+
+    <details id="d-config" open>
+      <summary>Configuración</summary>
+      <span class="lbl">Escenario</span>
+      <div class="grid2">
+        <button class="btn" data-preset="one">Una carga</button>
+        <button class="btn" data-preset="two">Dos cargas</button>
+        <button class="btn" data-preset="dipole">Dipolo</button>
+        <button class="btn" data-preset="three">Tres cargas</button>
+      </div>
+
+      <span class="lbl">Caminos de A a B</span>
+      <div class="pathlbl"><i></i>Camino 1</div>
+      <div class="grid4" role="group" aria-label="Forma del camino 1">
+        <button class="btn" data-path="1" data-shape="line">Recto</button>
+        <button class="btn" data-path="1" data-shape="curve">Curvo</button>
+        <button class="btn" data-path="1" data-shape="step">Escalera</button>
+        <button class="btn" data-path="1" data-shape="free">Dibujar</button>
+      </div>
+      <div class="pathlbl"><i class="d"></i>Camino 2</div>
+      <div class="grid4" role="group" aria-label="Forma del camino 2">
+        <button class="btn" data-path="2" data-shape="line">Recto</button>
+        <button class="btn" data-path="2" data-shape="curve">Curvo</button>
+        <button class="btn" data-path="2" data-shape="step">Escalera</button>
+        <button class="btn" data-path="2" data-shape="free">Dibujar</button>
+      </div>
+      <div class="row">
+        <div class="top"><label for="bulge">Curvatura de los caminos curvos</label><span class="val" id="bulge-v"></span></div>
+        <input type="range" id="bulge" min="0" max="1.2" step="0.05" value="0.6">
+      </div>
+      <button class="btn primary" id="run" style="width:100%;margin-top:12px">Recorrer los caminos con q₀</button>
+
+      <span class="lbl">Cargas fuente · <span id="count"></span></span>
+      <div class="grid2">
+        <button class="btn pos" id="add-pos">+ Positiva</button>
+        <button class="btn neg" id="add-neg">− Negativa</button>
+      </div>
+      <div class="sel-box" id="sel-box">
+        <div class="row" style="margin-top:0">
+          <div class="top"><label for="qsel" id="qsel-l">Carga seleccionada</label><span class="val" id="qsel-v"></span></div>
+          <input type="range" id="qsel" min="-10" max="10" step="0.5" value="3">
+        </div>
+        <div class="grid2">
+          <button class="btn" id="flip">Invertir signo</button>
+          <button class="btn" id="del">Eliminar</button>
+        </div>
+      </div>
+      <button class="btn" id="q0flip" style="margin-top:10px;width:100%">q₀ = +1 nC · invertir signo</button>
+
+      <div id="dip-box" hidden>
+        <span class="lbl">Dipolo</span>
+        <div class="row" style="margin-top:0">
+          <div class="top"><label for="tol">Tolerancia para "dipolo ideal"</label><span class="val" id="tol-v"></span></div>
+          <input type="range" id="tol" min="2" max="30" step="1" value="10">
+        </div>
+      </div>
+    </details>
+
+    <details id="d-show" open>
+      <summary>Mostrar</summary>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-paths" checked> Caminos y trabajo <span class="sw" style="background:var(--dv)"></span></label>
+        <label><input type="checkbox" id="t-dipole" checked> Comparar con el dipolo ideal (zonas)</label>
+        <label><input type="checkbox" id="t-pot" checked> Potencial: equipotenciales y gráfico V <span class="sw" style="background:var(--pot)"></span></label>
+        <label><input type="checkbox" id="t-shade"> Sombrear el potencial (+ rojo, − azul)</label>
+        <label><input type="checkbox" id="t-vec" checked> Vectores de campo E <span class="sw" style="background:var(--field)"></span></label>
+        <label><input type="checkbox" id="t-lines"> Líneas de campo <span class="sw" style="background:var(--flines)"></span></label>
+        <label><input type="checkbox" id="t-gradgrid"> Gradiente ∇V en todo el plano <span class="sw" style="background:var(--grad)"></span></label>
+        <label><input type="checkbox" id="t-grad"> Gradiente ∇V en q₀, con su cálculo</label>
+        <label><input type="checkbox" id="t-force" checked> Fuerza sobre q₀ <span class="sw" style="background:var(--force)"></span></label>
+        <label><input type="checkbox" id="t-test" checked> Carga de prueba q₀ <span class="sw" style="background:var(--test)"></span></label>
+        <label><input type="checkbox" id="t-tags" checked> Etiquetas con valores</label>
+        <label><input type="checkbox" id="t-box" checked> Resumen del trabajo sobre el lienzo</label>
+        <label><input type="checkbox" id="t-grid" checked> Cuadrícula (cada 5 cm)</label>
+      </div>
+      <span class="lbl" style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 0">Aspecto de los vectores y textos</span>
+      <div class="row">
+        <div class="top"><label for="scale">Escala de las flechas</label><span class="val" id="scale-v">×1,00</span></div>
+        <input type="range" id="scale" min="-1" max="2" step="0.05" value="0">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gsize">Tamaño de los vectores de la grilla</label><span class="val" id="gsize-v">×1,00</span></div>
+        <input type="range" id="gsize" min="0.3" max="3" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gmin">Intensidad de los vectores de la grilla</label><span class="val" id="gmin-v">10 %</span></div>
+        <input type="range" id="gmin" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gw">Grosor de los vectores</label><span class="val" id="gw-v">×1,00</span></div>
+        <input type="range" id="gw" min="0.6" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gtxt">Tamaño del texto en el lienzo</label><span class="val" id="gtxt-v">×1,20</span></div>
+        <input type="range" id="gtxt" min="0.8" max="2" step="0.05" value="1.2">
+      </div>
+    </details>
+
+    <details id="d-read" open>
+      <summary>Ecuaciones en vivo</summary>
+      <div class="read" aria-live="polite">
+        <div id="r-work"></div>
+        <div id="r-dip"></div>
+        <div id="r-test"></div>
+      </div>
+    </details>
+
+    <details id="d-charts" open>
+      <summary>Gráficos</summary>
+      <span class="lbl">Trabajo del campo acumulado a lo largo de cada camino</span>
+      <canvas class="chart" id="ch-w"></canvas>
+      <div class="clegend"><span><i class="ln" style="border-color:var(--dv)"></i>Camino 1</span><span><i class="ln" style="border-color:var(--dv);border-top-style:dashed"></i>Camino 2</span><span><i class="ln" style="border-color:var(--pot);border-top-style:dotted"></i>−q₀·ΔV</span></div>
+      <div id="vchart-wrap">
+        <span class="lbl">Potencial a lo largo de la dirección de E en q₀</span>
+        <canvas class="chart" id="ch-v"></canvas>
+        <div class="clegend"><span><i class="ln" style="border-color:var(--pot)"></i>V</span><span><i class="ln" style="border-color:var(--grad);border-top-style:dashed"></i>Tangente en q₀: pendiente = componente de ∇V = −E</span></div>
+      </div>
+      <div id="dchart-wrap" hidden>
+        <span class="lbl">V sobre el eje del dipolo: exacto e ideal</span>
+        <canvas class="chart" id="ch-d"></canvas>
+        <div class="clegend"><span><i class="ln" style="border-color:var(--pot)"></i>V exacto</span><span><i class="ln" style="border-color:var(--pot);border-top-style:dashed"></i>Dipolo ideal kp/r²</span></div>
+      </div>
+    </details>
+
+    <details id="d-theory">
+      <summary>Teoría y experimentos</summary>
+      <div class="note">
+        <p><b>Campo conservativo.</b> El trabajo que hace el campo electrostático al llevar una carga de A a B no depende del camino, solo de los extremos:</p>
+        <span class="formula">W = q₀ ∫ E · dl = −q₀ (V_B − V_A) = −q₀·ΔV</span>
+        <p>Por eso, en cualquier camino cerrado, ∮ E · dl = 0. Que exista un potencial V es justamente lo que garantiza esto.</p>
+        <p><b>Potencial.</b> V es la energía potencial por unidad de carga. Para cargas puntuales, V = Σ k·qᵢ/rᵢ, con V = 0 en el infinito. La energía de q₀ en un punto es U = q₀·V, y el trabajo del campo es lo que baja esa energía: W = −ΔU.</p>
+        <p><b>Dipolo eléctrico.</b> Dos cargas +q y −q separadas una distancia d. Su momento dipolar p = q·d apunta de la carga negativa a la positiva. Lejos, comparado con d, el potencial y el campo se simplifican:</p>
+        <span class="formula">V ≈ k·p·cosθ / r² &nbsp;·&nbsp; E ≈ k·[3(p·r̂)r̂ − p] / r³</span>
+        <p>Caen más rápido que los de una carga puntual (1/r² y 1/r³ en lugar de 1/r y 1/r²), porque desde lejos las dos cargas casi se anulan. Las zonas de colores muestran dónde el dipolo ideal coincide con el exacto, dentro de la tolerancia elegida.</p>
+        <p><b>Código de colores.</b> <b style="color:var(--field)">E</b> · <b style="color:var(--force)">F</b> · <b style="color:var(--test)">q₀</b> · <b style="color:var(--pot)">V</b> · <b style="color:var(--grad)">∇V</b> · <b style="color:var(--dv)">ΔV y W = −q₀·ΔV</b> (el camino 1 es sólido y el 2 punteado) · <b>p</b>, momento dipolar, en el color del texto.</p>
+        <p><b>Experimentos para probar</b></p>
+        <ol>
+          <li>Elegí "Escalera" para el camino 1 y dibujá a mano un camino 2 con muchas vueltas. W₁ y W₂ siguen siendo iguales y coinciden con −q₀·ΔV.</li>
+          <li>Tocá "Recorrer los caminos". En el gráfico, cada curva sube y baja distinto, pero las dos terminan en el mismo valor.</li>
+          <li>Poné A y B sobre la misma equipotencial. ΔV = 0 y el trabajo da cero, aunque el campo empuje a q₀ durante el viaje.</li>
+          <li>Invertí el signo de q₀. Todos los trabajos cambian de signo, pero V y ΔV no: dependen solo de las cargas fuente.</li>
+          <li>En "Dipolo", alejá q₀. Al entrar en la zona violeta, el dipolo ideal ya alcanza: el error baja de la tolerancia.</li>
+          <li>Con el dipolo, mové q₀ sobre la mediatriz (la recta vertical del medio): V = 0 en toda la recta, pero E no es cero.</li>
+        </ol>
+        <p>Los trabajos se calculan sumando q₀·E·Δl en unos 300 tramos por camino. Si un camino pasa muy cerca de una carga, el cálculo numérico pierde precisión.</p>
+      </div>
+    </details>
+
+    <footer class="credit">Simulación creada por <b>María del Mar Serra</b><br>UTN · Facultad Regional Tucumán · Generada con Claude
+      <p>Inspirada en la simulación <a href="https://phet.colorado.edu/es/simulations/charges-and-fields" target="_blank" rel="noopener">«Cargas y campos»</a> de <a href="https://phet.colorado.edu/es/" target="_blank" rel="noopener">PhET Interactive Simulations</a>, University of Colorado Boulder. Este simulador es independiente: no está afiliado ni respaldado por PhET.</p>
+      <p><b>Aviso.</b> Simulador hecho con fines educativos. Usa aproximaciones numéricas y simplificaciones, y puede contener errores o incongruencias. No reemplaza a la bibliografía de la cátedra ni a las simulaciones originales.</p>
+    </footer>
+  </aside>
+</div>
+
+<script>
+(()=>{
+var GV={size:1.5,min:.1,w:1,txt:1.2};
+// carga de prueba: borde amarillo (identifica a q₀) y símbolo rojo + o azul − (su signo)
+function q0Glyph(x,y,s){const r=10;ctx.fillStyle=T.card;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle=T.test;ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+  ctx.strokeStyle=s>0?T.pos:T.neg;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x-4.5,y);ctx.lineTo(x+4.5,y);if(s>0){ctx.moveTo(x,y-4.5);ctx.lineTo(x,y+4.5);}ctx.stroke();}
+const q0txt=()=>'q₀ = '+(S.test.s>0?'+':'−')+'1 nC';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const K=8.99e9,PXM=1000,Q0=1e-9; // 100 px = 10 cm
+let W=0,H=0,dpr=1,T={};
+const S={charges:[],sel:null,A:{x:0,y:0},B:{x:0,y:0},test:{x:0,y:0,s:1},
+  path:{1:{shape:'line',free:null},2:{shape:'curve',free:null}},bulge:.6,tol:.10,drawing:0,stroke:[],drag:null,
+  anim:null,show:{paths:true,dipole:true,pot:true,shade:false,vec:true,lines:false,gradgrid:false,grad:false,force:true,test:true,tags:true,box:true,grid:true}};
+
+// ---------- física ----------
+function fieldAt(x,y){let ex=0,ey=0;for(const c of S.charges){const dx=(x-c.x)/PXM,dy=(y-c.y)/PXM;let r2=dx*dx+dy*dy;if(r2<1.44e-4)r2=1.44e-4;const r=Math.sqrt(r2),e=K*c.q*1e-6/r2;ex+=e*dx/r;ey+=e*dy/r;}return[ex,ey];}
+function potAt(x,y){let v=0;for(const c of S.charges){const r=Math.max(Math.hypot(x-c.x,y-c.y)/PXM,.012);v+=K*c.q*1e-6/r;}return v;}
+const HG=2;function gradAt(x,y){const h=HG/PXM;return[(potAt(x+HG,y)-potAt(x-HG,y))/(2*h),(potAt(x,y-HG)-potAt(x,y+HG))/(2*h)];}
+// dipolo: exactamente dos cargas opuestas
+function dipole(){if(S.charges.length!==2)return null;const[a,b]=S.charges;if(Math.abs(a.q+b.q)>1e-9)return null;
+  const pos=a.q>0?a:b,neg=a.q>0?b:a,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,dx=(pos.x-neg.x)/PXM,dy=(pos.y-neg.y)/PXM,q=Math.abs(a.q)*1e-6;
+  return{cx,cy,px:q*dx,py:q*dy,p:q*Math.hypot(dx,dy),d:Math.hypot(dx,dy),q,pos,neg};}
+function dipIdeal(D,x,y){const rx=(x-D.cx)/PXM,ry=(y-D.cy)/PXM,r=Math.max(Math.hypot(rx,ry),1e-4),ux=rx/r,uy=ry/r,pr=D.px*ux+D.py*uy;
+  return{V:K*pr/(r*r),ex:K*(3*pr*ux-D.px)/r**3,ey:K*(3*pr*uy-D.py)/r**3,r,cos:pr/D.p};}
+function dipRegion(D,x,y){const E=fieldAt(x,y),I=dipIdeal(D,x,y),m=Math.hypot(E[0],E[1])||1e-30,err=Math.hypot(E[0]-I.ex,E[1]-I.ey)/m;
+  return err<S.tol?2:err<3*S.tol?1:0;} // 2 = vale el ideal (lejos), 1 = transición, 0 = cerca
+// ---------- caminos ----------
+function pathPts(i){const A=S.A,B=S.B,P=S.path[i],n=300,out=[];
+  if(P.shape==='line'){for(let k=0;k<=n;k++){const t=k/n;out.push([A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t]);}}
+  else if(P.shape==='curve'){const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,sg=i===1?1:-1,cx=mx-dy/L*L*S.bulge*sg,cy=my+dx/L*L*S.bulge*sg;
+    for(let k=0;k<=n;k++){const t=k/n,u=1-t;out.push([u*u*A.x+2*u*t*cx+t*t*B.x,u*u*A.y+2*u*t*cy+t*t*B.y]);}}
+  else if(P.shape==='step'){const C=i===1?[B.x,A.y]:[A.x,B.y],h=n/2;for(let k=0;k<=h;k++){const t=k/h;out.push([A.x+(C[0]-A.x)*t,A.y+(C[1]-A.y)*t]);}for(let k=1;k<=h;k++){const t=k/h;out.push([C[0]+(B.x-C[0])*t,C[1]+(B.y-C[1])*t]);}}
+  else if(P.free){const f=P.free;for(const[u,v]of f){out.push([A.x+u*(B.x-A.x)-v*(B.y-A.y),A.y+u*(B.y-A.y)+v*(B.x-A.x)]);}}
+  else{for(let k=0;k<=n;k++){const t=k/n;out.push([A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t]);}}
+  return out;}
+// campo sin recorte, para integrar el trabajo cerca de las cargas
+function fieldExact(x,y){let ex=0,ey=0;for(const c of S.charges){const dx=(x-c.x)/PXM,dy=(y-c.y)/PXM,r2=dx*dx+dy*dy+1e-12,r=Math.sqrt(r2),e=K*c.q*1e-6/r2;ex+=e*dx/r;ey+=e*dy/r;}return[ex,ey];}
+// trabajo con tramos adaptativos: cuanto más cerca de una carga, más finos
+function work(P){let w=0,L=0,dmin=1e9;const cum=[0],len=[0];
+  for(let k=0;k<P.length-1;k++){const p=P[k],q=P[k+1],sx=q[0]-p[0],sy=q[1]-p[1],sl=Math.hypot(sx,sy);
+    let d=1e9;for(const c of S.charges){const t=Math.max(0,Math.min(1,((c.x-p[0])*sx+(c.y-p[1])*sy)/(sl*sl||1))),dd=Math.hypot(p[0]+sx*t-c.x,p[1]+sy*t-c.y);d=Math.min(d,dd);}dmin=Math.min(dmin,d);
+    const n=Math.min(2000,Math.max(1,Math.ceil(sl/Math.max(.02,.1*d))));
+    for(let j=0;j<n;j++){const ax=p[0]+sx*(j+.5)/n,ay=p[1]+sy*(j+.5)/n,E=fieldExact(ax,ay);w+=Q0*S.test.s*(E[0]*sx+E[1]*sy)/n/PXM;}
+    L+=sl/PXM;cum.push(w);len.push(L);}
+  return{w,cum,len,L,dmin};}
+
+// ---------- formato ----------
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(v,d=3){if(!isFinite(v))return'–';if(v===0)return'0';const e=Math.floor(Math.log10(Math.abs(v)));
+  if(e>=-2&&e<=3)return v.toFixed(Math.max(0,d-1-e)).replace('.',',');let ee=e,str=(v/10**ee).toFixed(d-1);if(Math.abs(parseFloat(str))>=10){ee++;str=(v/10**ee).toFixed(d-1);}
+  return str.replace('.',',')+' × 10'+String(ee).split('').map(c=>SUP[c]).join('');}
+function fmtV(v){const a=Math.abs(v),t=x=>{const r=Math.abs(x)>=100?x.toFixed(0):Math.abs(x)>=10?x.toFixed(1):x.toFixed(2);return r.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace('.',',');};
+  if(a>=1e6)return t(v/1e6)+' MV';if(a>=1e3)return t(v/1e3)+' kV';return t(v)+' V';}
+const qs=q=>(q>0?'+':'−')+String(Math.abs(q)).replace('.',',')+' μC';
+const cm=r=>(r*100).toFixed(1).replace('.',',')+' cm';
+const pct=(a,b)=>{const d=Math.abs(a-b)/Math.max(Math.abs(b),Math.abs(a),1e-30)*100;return d<.05?'menos de 0,05':d.toFixed(1).replace('.',',');};
+const nm=c=>'q'+'₀₁₂₃₄₅₆₇₈₉'[S.charges.indexOf(c)+1];
+
+// ---------- dibujo ----------
+function tokens(){const s=getComputedStyle(document.documentElement);
+  ['canvas','grid','fg','muted','line','card','pos','neg','field','flines','force','test','pot','grad','dv','ra','rb','rc','ra-f','rb-f','rc-f'].forEach(k=>T[k]=s.getPropertyValue('--'+k).trim());T.mono=s.getPropertyValue('--mono');}
+function arrow(x,y,dx,dy,col,w=2,dash){const L=Math.hypot(dx,dy);if(L<2)return;w*=GV.w;const ux=dx/L,uy=dy/L,h=Math.min(10,4+L*.25);
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+dx-ux*h*.8,y+dy-uy*h*.8);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(x+dx,y+dy);ctx.lineTo(x+dx-ux*h-uy*h*.5,y+dy-uy*h+ux*h*.5);ctx.lineTo(x+dx-ux*h+uy*h*.5,y+dy-uy*h-ux*h*.5);ctx.closePath();ctx.fill();}
+function cap(dx,dy,max=420){const L=Math.hypot(dx,dy);return L>max?[dx*max/L,dy*max/L]:[dx,dy];}
+let ES=60/9e5*2.5; // base de las flechas
+let TAGS=[];function tag(x,y,ux,uy,text,col){TAGS.push({x,y,ux,uy,text,col});}
+function drawTags(){if(!S.show.tags)return;ctx.font='500 '+(11.5*GV.txt).toFixed(1)+'px '+T.mono;const placed=[];
+  for(const t of TAGS){const w=ctx.measureText(t.text).width+12,h=Math.round(20*GV.txt);let bx=t.x+t.ux*(w/2+10)-w/2,by=t.y+t.uy*(h/2+10)-h/2;
+    bx=Math.min(Math.max(bx,4),W-w-4);by=Math.min(Math.max(by,4),H-h-4);for(const p of placed)if(bx<p.x+p.w&&bx+w>p.x&&by<p.y+p.h&&by+h>p.y)by=p.y+p.h+3;placed.push({x:bx,y:by,w,h});
+    ctx.fillStyle=T.card;ctx.strokeStyle=t.col;ctx.lineWidth=1.2;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,10);else ctx.rect(bx,by,w,h);ctx.fill();ctx.stroke();
+    ctx.fillStyle=T.fg;ctx.textBaseline='middle';ctx.fillText(t.text,bx+6,by+h/2+.5);ctx.textBaseline='alphabetic';}}
+function rgba(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');const n=parseInt(hex,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+const MS=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],[[3,0],[2,1]],[[0,2]],[[3,0]],[[3,0]],[[0,2]],[[0,1],[3,2]],[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
+function potLevels(){const qmax=Math.max(...S.charges.map(c=>Math.abs(c.q)));const cap=K*qmax*1e-6/.03,lo=cap/300,L=[];
+  for(let n=2;n<=8;n++)for(const b of[1,2,5]){const v=b*10**n;if(v>=lo&&v<=cap)L.push(v);}
+  const out=[];if(S.charges.some(c=>c.q>0))L.forEach(v=>out.push(v));if(S.charges.some(c=>c.q<0))L.forEach(v=>out.push(-v));
+  if(S.charges.some(c=>c.q>0)&&S.charges.some(c=>c.q<0))out.push(0);return{levels:out,cap,lo};}
+function drawPotential(){const cs=8,nx=Math.ceil(W/cs)+1,ny=Math.ceil(H/cs)+1,G=new Float64Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)G[j*nx+i]=potAt(i*cs,j*cs);const{levels,cap,lo}=potLevels();
+  if(S.show.shade){const span=Math.log10(cap/lo);for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=(G[j*nx+i]+G[j*nx+i+1]+G[(j+1)*nx+i]+G[(j+1)*nx+i+1])/4,a=Math.abs(v);if(a<lo)continue;
+    ctx.fillStyle=rgba(v>0?T.pos:T.neg,Math.min(1,Math.log10(a/lo)/span)*.32);ctx.fillRect(i*cs,j*cs,cs,cs);}}
+  ctx.lineWidth=1.2;ctx.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;
+  for(const L of levels){ctx.strokeStyle=T.pot;ctx.setLineDash(L===0?[6,4]:[3,3]);ctx.beginPath();let best=null;
+    for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=[G[j*nx+i],G[j*nx+i+1],G[(j+1)*nx+i+1],G[(j+1)*nx+i]];const k=(v[0]>L)<<3|(v[1]>L)<<2|(v[2]>L)<<1|(v[3]>L);if(!k||k===15)continue;
+      const x0=i*cs,y0=j*cs,f=(a,b)=>(L-a)/(b-a),P=e=>e===0?[x0+cs*f(v[0],v[1]),y0]:e===1?[x0+cs,y0+cs*f(v[1],v[2])]:e===2?[x0+cs*f(v[3],v[2]),y0+cs]:[x0,y0+cs*f(v[0],v[3])];
+      for(const[a,b]of MS[k]){const p=P(a),q=P(b);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;if(mx<W-70&&my>24&&my<H-30&&(!best||mx>best[0]))best=[mx,my];}}
+    ctx.stroke();ctx.setLineDash([]);if(best){const t=fmtV(L),w=ctx.measureText(t).width+6;ctx.fillStyle=T.canvas;ctx.fillRect(best[0]+3,best[1]-7,w,14);ctx.fillStyle=T.pot;ctx.fillText(t,best[0]+6,best[1]+4);}}}
+function drawGrid(){ctx.strokeStyle=T.grid;ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<W;x+=50){ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,H);}for(let y=0;y<H;y+=50){ctx.moveTo(0,y+.5);ctx.lineTo(W,y+.5);}ctx.stroke();
+  const x0=16,y0=H-18;ctx.strokeStyle=T.muted;ctx.fillStyle=T.muted;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0+100,y0);ctx.moveTo(x0,y0-5);ctx.lineTo(x0,y0+5);ctx.moveTo(x0+100,y0-5);ctx.lineTo(x0+100,y0+5);ctx.stroke();
+  ctx.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText('10 cm',x0+30,y0-8);}
+function drawVecs(grad){const sp=38,o=grad?sp:sp/2;
+  for(let y=o;y<H;y+=sp)for(let x=o;x<W;x+=sp){if(S.charges.some(c=>Math.hypot(c.x-x,c.y-y)<20))continue;let vx,vy;
+    if(grad){const g=gradAt(x,y);vx=g[0];vy=-g[1];}else{[vx,vy]=fieldAt(x,y);}const m=Math.hypot(vx,vy);if(m<1)continue;
+    ctx.globalAlpha=Math.min(1,Math.max(GV.min,(Math.log10(m)-3.3)/2.6));const L=15*GV.size;arrow(x-vx/m*L/2,y-vy/m*L/2,vx/m*L,vy/m*L,grad?T.grad:T.field,grad?1.5:1.4);}
+  ctx.globalAlpha=1;}
+function drawLines(){const pos=S.charges.filter(c=>c.q>0),neg=S.charges.filter(c=>c.q<0),starts=pos.length?pos:neg,dir=pos.length?1:-1,stops=pos.length?neg:pos;
+  ctx.strokeStyle=T.flines;ctx.lineWidth=1.1;ctx.globalAlpha=.85;
+  for(const c of starts){const n=Math.max(6,Math.min(40,Math.round(Math.abs(c.q)*5)));for(let i=0;i<n;i++){const a=2*Math.PI*(i+.5)/n;let x=c.x+14*Math.cos(a),y=c.y+14*Math.sin(a);ctx.beginPath();ctx.moveTo(x,y);
+    for(let s=0;s<1000;s++){let[ex,ey]=fieldAt(x,y),m=Math.hypot(ex,ey);if(!m)break;const h=3*dir,mx=x+ex/m*h/2,my=y+ey/m*h/2;[ex,ey]=fieldAt(mx,my);m=Math.hypot(ex,ey);if(!m)break;x+=ex/m*h;y+=ey/m*h;ctx.lineTo(x,y);
+      if(x<-60||y<-60||x>W+60||y>H+60||stops.some(o=>Math.hypot(o.x-x,o.y-y)<13))break;}ctx.stroke();}}
+  ctx.globalAlpha=1;}
+function drawDipoleZones(D){const cs=10;for(let y=0;y<H;y+=cs)for(let x=0;x<W;x+=cs){const r=dipRegion(D,x+cs/2,y+cs/2);ctx.fillStyle=[T['ra-f'],T['rb-f'],T['rc-f']][r];ctx.fillRect(x,y,cs,cs);}}
+function drawPath(P,dash){ctx.strokeStyle=T.dv;ctx.lineWidth=2.6;ctx.setLineDash(dash?[8,6]:[]);ctx.beginPath();P.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.setLineDash([]);
+  const k=Math.floor(P.length*.55),a=P[k],b=P[Math.min(P.length-1,k+4)];arrow(a[0],a[1],(b[0]-a[0])*3,(b[1]-a[1])*3,T.dv,2);}
+function drawPoint(p,label){ctx.fillStyle=T.card;ctx.strokeStyle=T.dv;ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(p.x,p.y,11,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle=T.dv;ctx.font='600 '+(13*GV.txt).toFixed(1)+'px '+T.mono;ctx.textAlign='center';ctx.fillText(label,p.x,p.y+4.5);ctx.textAlign='left';}
+function drawCharge(c){const r=11+Math.min(9,Math.abs(c.q)*.9),col=c.q>0?T.pos:T.neg;
+  if(c===S.sel){ctx.strokeStyle=T.fg;ctx.lineWidth=1.5;ctx.setLineDash([3,3]);ctx.beginPath();ctx.arc(c.x,c.y,r+6,0,7);ctx.stroke();ctx.setLineDash([]);}
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(c.x,c.y,r,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(c.x-5,c.y);ctx.lineTo(c.x+5,c.y);if(c.q>0){ctx.moveTo(c.x,c.y-5);ctx.lineTo(c.x,c.y+5);}ctx.stroke();
+  ctx.fillStyle=T.fg;ctx.font='500 '+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.textAlign='center';ctx.fillText(nm(c)+' '+qs(c.q),c.x,c.y+r+16);ctx.textAlign='left';}
+
+let LAST=null;
+function draw(){if(!W)return;tokens();TAGS=[];ctx.fillStyle=T.canvas;ctx.fillRect(0,0,W,H);
+  const D=dipole();$('dip-box').hidden=!D;$('legend-c').hidden=!(D&&S.show.dipole);
+  if(D&&S.show.dipole){drawDipoleZones(D);$('legend-c').innerHTML=[['a','Cerca: el ideal no vale'],['b','Transición'],['c','Lejos: vale el dipolo ideal']].map(([k,t])=>`<div><span class="sq" style="background:var(--r${k}-f);border-color:var(--r${k})"></span>${t}</div>`).join('');}
+  if(S.show.grid)drawGrid();
+  if(S.show.pot&&S.charges.length)drawPotential();
+  if(S.show.vec)drawVecs(false);if(S.show.gradgrid&&S.charges.length)drawVecs(true);if(S.show.lines&&S.charges.length)drawLines();
+  const P1=pathPts(1),P2=pathPts(2),w1=work(P1),w2=work(P2),VA=potAt(S.A.x,S.A.y),VB=potAt(S.B.x,S.B.y),Wex=-Q0*S.test.s*(VB-VA);LAST={P1,P2,w1,w2,VA,VB,Wex,D};
+  if(S.show.paths){drawPath(P2,true);drawPath(P1,false);drawPoint(S.A,'A');drawPoint(S.B,'B');
+    tag(S.A.x,S.A.y,-.7,-.7,'V_A = '+fmtV(VA),T.pot);tag(S.B.x,S.B.y,.7,-.7,'V_B = '+fmtV(VB),T.pot);}
+  if(S.drawing&&S.stroke.length>1){ctx.strokeStyle=T.dv;ctx.lineWidth=2.4;ctx.beginPath();S.stroke.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();}
+  if(D){ctx.save();const L=Math.hypot(D.pos.x-D.neg.x,D.pos.y-D.neg.y)||1,ux=(D.pos.x-D.neg.x)/L,uy=(D.pos.y-D.neg.y)/L;arrow(D.cx-ux*28,D.cy-uy*28-26,ux*56,uy*56,T.fg,2.6);ctx.fillStyle=T.fg;ctx.font='600 '+(13*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText('p',D.cx+4,D.cy-34);ctx.restore();}
+  S.charges.forEach(drawCharge);
+  // carga de prueba (o en recorrido)
+  if(S.anim){const a=S.anim,P=a.i===1?P1:P2,k=Math.min(P.length-1,Math.floor(a.t*(P.length-1)));S.test.x=P[k][0];S.test.y=P[k][1];a.k=k;}
+  if(S.show.test&&S.charges.length){const t=S.test,[ex,ey]=fieldAt(t.x,t.y),E=Math.hypot(ex,ey),[dx,dy]=cap(ex*ES,ey*ES);
+    arrow(t.x,t.y,dx,dy,T.field,3);const L=Math.hypot(dx,dy)||1;tag(t.x+dx,t.y+dy,dx/L,dy/L,'E = '+sci(E)+' N/C',T.field);
+    if(S.show.force){const[fx,fy]=cap(ex*ES*t.s*.7,ey*ES*t.s*.7);arrow(t.x+dy/L*6,t.y-dx/L*6,fx,fy,T.force,2.2,[5,3]);tag(t.x+dy/L*6+fx,t.y-dx/L*6+fy,dy/L,-dx/L,'F = '+sci(E*Q0)+' N',T.force);}
+    if(S.show.grad){const[gx,gy]=gradAt(t.x,t.y),gm=Math.hypot(gx,gy);if(gm){const Lg=Math.min(240,Math.max(20,gm*ES)),ux=gx/gm,uy=-gy/gm;arrow(t.x,t.y,ux*Lg,uy*Lg,T.grad,3);
+      const tx=-uy,ty=ux;ctx.strokeStyle=T.pot;ctx.lineWidth=1.6;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(t.x-tx*34,t.y-ty*34);ctx.lineTo(t.x+tx*34,t.y+ty*34);ctx.stroke();ctx.setLineDash([]);
+      tag(t.x+ux*Lg,t.y+uy*Lg,ux,uy,'∇V = '+sci(gm)+' V/m',T.grad);}}
+    if(S.show.pot)tag(t.x,t.y,0,1,'V = '+fmtV(potAt(t.x,t.y)),T.pot);
+    if(S.anim){const w=(S.anim.i===1?w1:w2).cum[S.anim.k];tag(t.x,t.y,-1,0,'W'+(S.anim.i===1?'₁':'₂')+' = '+sci(w)+' J',T.dv);}
+    q0Glyph(t.x,t.y,t.s);
+    ctx.fillStyle=T.test;ctx.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText(q0txt(),t.x+10,t.y-10);}
+  drawTags();readouts();charts();workBox();}
+
+// ---------- lecturas ----------
+function workBox(){const b=$('work-box');b.hidden=!(S.show.box&&S.show.paths);if(b.hidden||!LAST)return;const{w1,w2,Wex}=LAST;
+  b.innerHTML=`<span style="color:var(--dv)">W₁ = <b>${sci(w1.w)} J</b> · W₂ = <b>${sci(w2.w)} J</b></span><br><span style="color:var(--pot)">−q₀·ΔV = ${sci(Wex)} J</span>`;}
+function readouts(){if(!LAST)return;const{w1,w2,VA,VB,Wex,D}=LAST,dV=VB-VA,s=S.test.s;
+  $('r-work').innerHTML=`<h3>Trabajo de A a B</h3>
+  <div class="eq" style="border-color:var(--pot)"><div class="f" style="color:var(--pot)">V_A = Σ kqᵢ/rᵢ = <b>${fmtV(VA)}</b> · V_B = <b>${fmtV(VB)}</b></div></div>
+  <div class="eq" style="border-color:var(--dv)"><div class="f" style="color:var(--dv)">ΔV = V_B − V_A = <b>${fmtV(dV)}</b><br>−q₀·ΔV = −(${s>0?'+':'−'}1 nC)·(${fmtV(dV)}) = <b>${sci(Wex)} J</b></div></div>
+  <div class="eq" style="border-color:var(--dv)"><div class="f">Camino 1 (${w1.L*100>0?cm(w1.L):'–'}): W₁ = q₀ Σ E·Δl = <b>${sci(w1.w)} J</b> · diferencia ${pct(w1.w,Wex)} %<br>Camino 2 (${cm(w2.L)}): W₂ = <b>${sci(w2.w)} J</b> · diferencia ${pct(w2.w,Wex)} %</div></div>
+  ${Math.min(w1.dmin,w2.dmin)<3?'<div class="f" style="color:var(--rb)">Un camino pasa por encima de una carga: ahí el campo es infinito y el trabajo no está definido. Desviá el camino unos milímetros.</div>':''}
+  <div class="f">Camino cerrado (ida por 1, vuelta por 2): ∮E·dl = (W₁ − W₂)/q₀ = <b>${sci((w1.w-w2.w)/(Q0*s),2)} V</b> ≈ 0<br>Energía: U_A = q₀V_A = ${sci(Q0*s*VA)} J · U_B = ${sci(Q0*s*VB)} J · W = −ΔU</div>`;
+  const rd=$('r-dip');rd.hidden=!D;
+  if(D){const t=S.test,I=dipIdeal(D,t.x,t.y),Vx=potAt(t.x,t.y),E=fieldAt(t.x,t.y),Em=Math.hypot(E[0],E[1]),Ei=Math.hypot(I.ex,I.ey),err=Math.hypot(E[0]-I.ex,E[1]-I.ey)/(Em||1)*100,reg=dipRegion(D,t.x,t.y);
+    rd.innerHTML=`<h3>Dipolo <span style="font-weight:400;color:var(--r${'abc'[reg]})">· q₀ ${['cerca: el ideal no vale','en la transición','lejos: vale el ideal'][reg]}</span></h3>
+    <div class="f"><b>p</b> = q·d = ${sci(D.q*1e6,2)}×10⁻⁶ · ${D.d.toFixed(3).replace('.',',')} = <b>${sci(D.p)} C·m</b> (de − a +)<br>En q₀: r = ${cm(I.r)} · cos θ = ${I.cos.toFixed(3).replace('.',',')}</div>
+    <div class="f" style="color:var(--pot)">V exacto = ${fmtV(Vx)} · V ideal = k·p·cosθ/r² = ${fmtV(I.V)}</div>
+    <div class="f">E exacto = ${sci(Em)} N/C · E ideal = ${sci(Ei)} N/C<br>Error del ideal: <b>${err.toFixed(1).replace('.',',')} %</b> (tolerancia ${Math.round(S.tol*100)} %)</div>`;}
+  const te=$('r-test');te.hidden=!(S.show.test&&S.charges.length);
+  if(!te.hidden){const t=S.test,[ex,ey]=fieldAt(t.x,t.y),E=Math.hypot(ex,ey),V=potAt(t.x,t.y);let g='';
+    if(S.show.grad){const[gx,gy]=gradAt(t.x,t.y);g=`<div class="f" style="color:var(--grad)">∂V/∂x ≈ [V(x+h) − V(x−h)] / 2h = <b>${sci(gx)} V/m</b> · ∂V/∂y ≈ <b>${sci(gy)} V/m</b><br>Comparación: −Eₓ = ${sci(-ex)} · −E_y = ${sci(ey)}</div>`;}
+    te.innerHTML=`<h3>En la carga de prueba q₀</h3><div class="f">E = <b>${sci(E)} N/C</b><br><span style="color:var(--force)">F = q₀·E = <b>${sci(E*Q0)} N</b></span><br><span style="color:var(--pot)">V = <b>${fmtV(V)}</b> · U = q₀·V = ${sci(V*Q0*t.s)} J</span></div>${g}`;}
+  // controles dependientes
+  const sl=S.sel;$('sel-box').hidden=!sl;$('count').textContent=S.charges.length+' de 6';$('add-pos').disabled=$('add-neg').disabled=S.charges.length>=6;$('del').disabled=S.charges.length<=1;
+  if(sl){$('qsel').value=sl.q;$('qsel-v').textContent=qs(sl.q);$('qsel-l').textContent='Valor de '+nm(sl);}
+  document.querySelectorAll('[data-path]').forEach(b=>b.setAttribute('aria-pressed',S.path[b.dataset.path].shape===b.dataset.shape&&!(S.drawing&&b.dataset.shape!=='free')||(S.drawing==b.dataset.path&&b.dataset.shape==='free')));
+  $('bulge-v').textContent=S.bulge.toFixed(2).replace('.',',');$('tol-v').textContent=Math.round(S.tol*100)+' %';$('run').textContent=S.anim?'Detener el recorrido':'Recorrer los caminos con q₀';}
+
+// ---------- gráficos ----------
+function prep(c){const w=c.clientWidth,h=c.clientHeight;if(!w)return null;c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.font='11px '+T.mono;return{g,w,h};}
+function charts(){if(!LAST||!$('d-charts').open)return;chartW();chartV();chartD();}
+function chartW(){const C=prep($('ch-w'));if(!C)return;const{g,w,h}=C,{w1,w2,Wex}=LAST,all=[...w1.cum,...w2.cum,0,Wex];let lo=Math.min(...all),hi=Math.max(...all);if(hi-lo<1e-15){hi+=1e-6;lo-=1e-6;}const pad=(hi-lo)*.1;lo-=pad;hi+=pad;
+  const L=Math.max(52,g.measureText(sci(lo,2)).width+10,g.measureText(sci(hi,2)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=f=>L+f*pw,Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph;
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));g.stroke();
+  g.strokeStyle=T.pot;g.setLineDash([2,3]);g.beginPath();g.moveTo(L,Y(Wex));g.lineTo(L+pw,Y(Wex));g.stroke();g.setLineDash([]);
+  for(const[wk,dash]of[[w1,[]],[w2,[7,5]]]){g.strokeStyle=T.dv;g.lineWidth=2;g.setLineDash(dash);g.beginPath();wk.cum.forEach((v,i)=>{const x=X(i/(wk.cum.length-1)),y=Y(v);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.setLineDash([]);}
+  if(S.anim){const wk=S.anim.i===1?w1:w2,k=S.anim.k||0;g.fillStyle=T.test;g.beginPath();g.arc(X(k/(wk.cum.length-1)),Y(wk.cum[k]),4.5,0,7);g.fill();}
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(sci(hi,2),L-4,Tp+9);g.fillText(sci(lo,2),L-4,Tp+ph);g.fillText('0',L-4,Y(0)+4);
+  g.textAlign='center';['A','25 %','50 %','75 %','B'].forEach((t,i)=>g.fillText(t,X(i/4),h-8));g.textAlign='left';g.fillText('W (J)',L+4,Tp+10);}
+function chartV(){const on=S.show.pot&&S.show.test&&S.charges.length>0;$('vchart-wrap').hidden=!on;if(!on)return;const C=prep($('ch-v'));if(!C)return;const{g,w,h}=C,t=S.test;
+  const[ex,ey]=fieldAt(t.x,t.y),Em=Math.hypot(ex,ey)||1,ux=ex/Em,uy=ey/Em,x0=-.25,x1=.25,N=200,xs=[],vs=[];
+  for(let i=0;i<=N;i++){const s=x0+(x1-x0)*i/N;xs.push(s);vs.push(potAt(t.x+ux*s*PXM,t.y+uy*s*PXM));}
+  const V0=potAt(t.x,t.y),{cap}=potLevels(),cl=vs.map(v=>Math.max(-cap,Math.min(cap,v)));let lo=Math.min(...cl,V0),hi=Math.max(...cl,V0);const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+  const L=Math.max(48,g.measureText(fmtV(lo)).width+10,g.measureText(fmtV(hi)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=s=>L+(s-x0)/(x1-x0)*pw,Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph;
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.lineTo(L+pw,Tp+ph);if(lo<0&&hi>0){g.moveTo(L,Y(0));g.lineTo(L+pw,Y(0));}g.stroke();
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(fmtV(hi),L-4,Tp+9);g.fillText(fmtV(lo),L-4,Tp+ph);g.textAlign='center';[-.2,-.1,0,.1,.2].forEach(s=>g.fillText(Math.round(s*100),X(s),h-8));
+  g.textAlign='right';g.fillText('s (cm) a lo largo de E',L+pw,Tp+ph-6);g.textAlign='left';
+  g.save();g.beginPath();g.rect(L,Tp,pw,ph);g.clip();g.strokeStyle=T.pot;g.lineWidth=2;g.beginPath();xs.forEach((s,i)=>{const y=Y(cl[i]);i?g.lineTo(X(s),y):g.moveTo(X(s),y);});g.stroke();
+  const sp=.045,sl=-Em;g.strokeStyle=T.grad;g.lineWidth=1.8;g.setLineDash([5,4]);g.beginPath();g.moveTo(X(-sp),Y(V0-sl*sp));g.lineTo(X(sp),Y(V0+sl*sp));g.stroke();g.setLineDash([]);
+  g.fillStyle=T.test;g.beginPath();g.arc(X(0),Y(V0),4.5,0,7);g.fill();g.restore();
+  g.fillStyle=T.fg;g.font='500 11px '+T.mono;const lab='pendiente = '+sci(sl,2)+' V/m';g.fillText(lab,Math.min(Math.max(X(0)+8,L+4),L+pw-g.measureText(lab).width),Math.max(Y(V0)-10,Tp+20));}
+function chartD(){const D=LAST.D;$('dchart-wrap').hidden=!D;if(!D)return;const C=prep($('ch-d'));if(!C)return;const{g,w,h}=C;
+  const ux=(D.pos.x-D.neg.x)/(D.d*PXM),uy=(D.pos.y-D.neg.y)/(D.d*PXM),r0=Math.max(D.d*.75,.02),r1=.6,N=160,rs=[],ve=[],vi=[];
+  for(let i=0;i<=N;i++){const r=r0+(r1-r0)*i/N,x=D.cx+ux*r*PXM,y=D.cy+uy*r*PXM;rs.push(r);ve.push(potAt(x,y));vi.push(K*D.p/(r*r));}
+  const hi=Math.max(...ve.slice(0,4),...vi.slice(0,4))*1.05,lo=0;
+  const L=Math.max(48,g.measureText(fmtV(hi)).width+10),R=8,Tp=8,B=24,pw=w-L-R,ph=h-Tp-B,X=r=>L+(r-r0)/(r1-r0)*pw,Y=v=>Tp+ph-Math.min(1.05,(v-lo)/(hi-lo))*ph;
+  if(S.show.dipole){const NB=Math.round(pw/3);for(let i=0;i<NB;i++){const r=r0+(i+.5)*(r1-r0)/NB,reg=dipRegion(D,D.cx+ux*r*PXM,D.cy+uy*r*PXM);g.fillStyle=[T['ra-f'],T['rb-f'],T['rc-f']][reg];g.fillRect(X(r)-pw/NB/2,Tp,pw/NB+.6,ph);}}
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.lineTo(L+pw,Tp+ph);g.stroke();
+  g.strokeStyle=T.pot;g.lineWidth=1.8;g.setLineDash([5,4]);g.beginPath();rs.forEach((r,i)=>{i?g.lineTo(X(r),Y(vi[i])):g.moveTo(X(r),Y(vi[i]));});g.stroke();g.setLineDash([]);
+  g.lineWidth=2.2;g.beginPath();rs.forEach((r,i)=>{i?g.lineTo(X(r),Y(ve[i])):g.moveTo(X(r),Y(ve[i]));});g.stroke();
+  g.fillStyle=T.muted;g.textAlign='right';g.fillText(fmtV(hi),L-4,Tp+9);g.fillText('0',L-4,Tp+ph);g.textAlign='center';[.1,.2,.3,.4,.5,.6].filter(r=>r>=r0).forEach(r=>g.fillText(Math.round(r*100),X(r),h-8));
+  g.textAlign='right';g.fillText('r (cm) desde el centro, sobre el eje',L+pw,Tp+ph-6);g.textAlign='left';}
+
+// ---------- escenarios ----------
+function add(q,x,y){const c={q,x:x??W/2+(Math.random()-.5)*160,y:y??H/2+(Math.random()-.5)*160};S.charges.push(c);S.sel=c;return c;}
+function preset(p){S.charges=[];S.sel=null;S.anim=null;const cx=W/2,cy=H/2;
+  if(p==='one'){add(4,cx,cy);S.A={x:cx-200,y:cy+120};S.B={x:cx+60,y:cy-110};S.test={x:cx+180,y:cy+60,s:1};}
+  if(p==='two'){add(4,cx-120,cy);add(2,cx+140,cy+40);S.A={x:cx-260,y:cy-140};S.B={x:cx+240,y:cy-120};S.test={x:cx,y:cy+150,s:1};}
+  if(p==='dipole'){add(3,cx+30,cy);add(-3,cx-30,cy);S.A={x:cx-240,y:cy-150};S.B={x:cx+220,y:cy+130};S.test={x:cx+170,y:cy-120,s:1};}
+  if(p==='three'){add(3,cx-140,cy+70);add(-2,cx+140,cy+70);add(2,cx,cy-120);S.A={x:cx-280,y:cy-60};S.B={x:cx+270,y:cy-40};S.test={x:cx,y:cy+170,s:1};}
+  S.sel=S.charges[0]||null;q0label();draw();}
+function q0label(){$('q0flip').textContent=`q₀ = ${S.test.s>0?'+':'−'}1 nC · invertir signo`;}
+
+// ---------- controles ----------
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>preset(b.dataset.preset));
+document.querySelectorAll('[data-path]').forEach(b=>b.onclick=()=>{const i=b.dataset.path,sh=b.dataset.shape;
+  if(sh==='free'){S.drawing=i;S.stroke=[];$('banner').hidden=false;stage.classList.add('drawing');readouts();return;}
+  S.drawing=0;$('banner').hidden=true;stage.classList.remove('drawing');S.path[i].shape=sh;draw();});
+$('bulge').oninput=e=>{S.bulge=parseFloat(e.target.value);draw();};
+$('tol').oninput=e=>{S.tol=parseFloat(e.target.value)/100;draw();};
+$('add-pos').onclick=()=>{if(S.charges.length<6){add(3);draw();}};
+$('add-neg').onclick=()=>{if(S.charges.length<6){add(-3);draw();}};
+$('qsel').oninput=e=>{if(!S.sel)return;let v=parseFloat(e.target.value);if(v===0)v=S.sel.q>0?.5:-.5;S.sel.q=v;draw();};
+$('flip').onclick=()=>{if(S.sel){S.sel.q=-S.sel.q;draw();}};
+$('del').onclick=()=>{if(S.sel&&S.charges.length>1){S.charges.splice(S.charges.indexOf(S.sel),1);S.sel=S.charges[0]||null;draw();}};
+$('q0flip').onclick=()=>{S.test.s=-S.test.s;q0label();draw();};
+$('scale').oninput=e=>{const k=10**parseFloat(e.target.value);ES=60/9e5*2.5*k;$('scale-v').textContent='×'+k.toFixed(2).replace('.',',');draw();};
+[['t-paths','paths'],['t-dipole','dipole'],['t-pot','pot'],['t-shade','shade'],['t-vec','vec'],['t-lines','lines'],['t-gradgrid','gradgrid'],['t-grad','grad'],['t-force','force'],['t-test','test'],['t-tags','tags'],['t-box','box'],['t-grid','grid']]
+  .forEach(([id,k])=>$(id).onchange=e=>{S.show[k]=e.target.checked;draw();});
+$('d-charts').addEventListener('toggle',()=>charts());
+// recorrido animado: camino 1 y después camino 2
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('run').onclick=()=>{if(S.anim){S.anim=null;draw();return;}S.show.test=true;$('t-test').checked=true;S.anim={i:1,t:0,last:performance.now()};requestAnimationFrame(tick);};
+function tick(now){const a=S.anim;if(!a)return;const dt=Math.min(.05,(now-a.last)/1000);a.last=now;a.t+=dt/(reduce?3:2.2);
+  if(a.t>=1){if(a.i===1){a.i=2;a.t=0;}else{a.t=1;draw();S.anim=null;draw();return;}}draw();requestAnimationFrame(tick);}
+
+const app=document.querySelector('.app');
+function setPanel(open){app.classList.toggle('collapsed',!open);$('show-panel').hidden=open;try{localStorage.setItem('ptd-panel',open?'1':'0');}catch(e){}}
+$('hide-panel').onclick=()=>setPanel(false);$('show-panel').onclick=()=>setPanel(true);
+try{if(localStorage.getItem('ptd-panel')==='0')setPanel(false);}catch(e){}
+document.querySelectorAll('details').forEach(d=>{const k='ptd-'+d.id;try{const v=localStorage.getItem(k);if(v!==null)d.open=v==='1';}catch(e){}
+  d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(e){}});});
+
+// ---------- arrastre ----------
+function pos(e){const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button'))return;const p=pos(e);stage.setPointerCapture(e.pointerId);
+  if(S.drawing){S.stroke=[[S.A.x,S.A.y],[p.x,p.y]];S.drag={kind:'stroke'};return;}
+  const near=(o,r)=>Math.hypot(p.x-o.x,p.y-o.y)<r;
+  if(S.show.test&&!S.anim&&near(S.test,14)){S.drag={kind:'obj',o:S.test,dx:S.test.x-p.x,dy:S.test.y-p.y};return;}
+  if(S.show.paths&&near(S.A,16)){S.drag={kind:'obj',o:S.A,dx:S.A.x-p.x,dy:S.A.y-p.y};return;}
+  if(S.show.paths&&near(S.B,16)){S.drag={kind:'obj',o:S.B,dx:S.B.x-p.x,dy:S.B.y-p.y};return;}
+  let best=null,bd=26;for(const c of S.charges){const d=Math.hypot(p.x-c.x,p.y-c.y);if(d<bd){bd=d;best=c;}}
+  if(best){S.sel=best;S.drag={kind:'obj',o:best,dx:best.x-p.x,dy:best.y-p.y};draw();return;}S.drag=null;});
+stage.addEventListener('pointermove',e=>{if(!S.drag)return;const p=pos(e);
+  if(S.drag.kind==='stroke'){const l=S.stroke[S.stroke.length-1];if(Math.hypot(p.x-l[0],p.y-l[1])>3)S.stroke.push([p.x,p.y]);draw();return;}
+  const o=S.drag.o;o.x=Math.min(Math.max(p.x+S.drag.dx,10),W-10);o.y=Math.min(Math.max(p.y+S.drag.dy,10),H-10);draw();});
+function endDrag(){if(S.drag&&S.drag.kind==='stroke'){const i=S.drawing;if(S.stroke.length>=8){const pts=S.stroke.concat([[S.B.x,S.B.y]]),A=S.A,B=S.B,dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy||1;
+    // guardo el trazo en coordenadas relativas a A→B, así acompaña a los puntos cuando se mueven
+    const rel=resample(pts,300).map(([x,y])=>{const rx=x-A.x,ry=y-A.y;return[(rx*dx+ry*dy)/L2,(-rx*dy+ry*dx)/L2];});rel[0]=[0,0];rel[rel.length-1]=[1,0];
+    S.path[i]={shape:'free',free:rel};}
+  S.drawing=0;S.stroke=[];$('banner').hidden=true;stage.classList.remove('drawing');}S.drag=null;draw();}
+function resample(pts,n){const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));const tot=L[L.length-1]||1,out=[];let j=0;
+  for(let i=0;i<=n;i++){const d=tot*i/n;while(j<L.length-2&&L[j+1]<d)j++;const t=(d-L[j])/((L[j+1]-L[j])||1);out.push([pts[j][0]+(pts[j+1][0]-pts[j][0])*t,pts[j][1]+(pts[j+1][1]-pts[j][1])*t]);}return out;}
+stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);const r=stage.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw();}
+new ResizeObserver(resize).observe(stage);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+requestAnimationFrame(()=>{resize();preset('one');});
+[['gsize','size',v=>'×'+(v/1.5).toFixed(2).replace('.',','),x=>1.5*parseFloat(x)],['gmin','min',v=>Math.round(v*100)+' %',x=>parseInt(x)/100],['gw','w',v=>'×'+v.toFixed(2).replace('.',','),parseFloat],['gtxt','txt',v=>'×'+v.toFixed(2).replace('.',','),parseFloat]]
+  .forEach(([id,k,fmt,parse])=>{const el=document.getElementById(id);el.oninput=()=>{GV[k]=parse(el.value);document.getElementById(id+'-v').textContent=fmt(GV[k]);try{dirty=true;}catch(_){}draw();};});
+})();
+</script>
+
+<script>window.MDE_SIM={"id": "1.04", "file": "potencial-trabajo-dipolo", "title": "Campo conservativo, potencial y dipolo"};
+/* Módulo de reportes, común a todos los simuladores.
+   Dentro del catálogo (iframe) envía el reporte a la página principal;
+   abierto suelto, lo guarda en este navegador. */
+(()=>{
+const SIM=window.MDE_SIM||{id:'',file:'',title:document.title};
+const $=id=>document.getElementById(id);
+const css=`
+#mde-rep-btn{font:inherit;font-size:12.5px;font-weight:500;height:32px;padding:0 10px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#mde-rep-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mde-head-btns{display:flex;gap:6px;flex:none}
+#mde-rep{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#mde-rep[hidden]{display:none!important}
+#mde-rep .box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-family:var(--body);font-size:13.5px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+#mde-rep h2{font-size:16px;margin:0;font-weight:600}
+#mde-rep .sub{color:var(--muted);font-size:12.5px;margin:-6px 0 0}
+#mde-rep label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+#mde-rep select,#mde-rep input[type=text],#mde-rep textarea{font:inherit;font-size:13.5px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px}
+#mde-rep textarea{min-height:110px;resize:vertical}
+#mde-rep .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mde-rep .chk{display:flex;gap:8px;align-items:center;font-size:13px}
+#mde-rep details{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:var(--card)}
+#mde-rep summary{cursor:pointer;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+#mde-rep details pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:8px 0 0;color:var(--fg)}
+#mde-rep .acts{display:flex;gap:8px;justify-content:flex-end}
+#mde-rep .acts button{font:inherit;font-size:13px;padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#mde-rep .acts .ok{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+#mde-rep .msg{font-size:12.5px;color:var(--accent);min-height:1em}
+#mde-rep .msg.warn{color:var(--muted)}
+@media (max-width:480px){#mde-rep .row2{grid-template-columns:1fr}}`;
+const st=document.createElement('style');st.textContent=css;document.head?document.head.appendChild(st):document.body.prepend(st);
+// botón en la cabecera del panel
+const head=document.querySelector('aside .head');
+const btn=document.createElement('button');btn.id='mde-rep-btn';btn.type='button';btn.title='Reportar un problema o dejar un comentario sobre este simulador';btn.innerHTML='<span aria-hidden="true">⚑</span> Reportar';
+if(head){const hide=$('hide-panel');const wrap=document.createElement('div');wrap.className='mde-head-btns';if(hide){hide.replaceWith(wrap);wrap.append(btn,hide);}else{wrap.append(btn);head.append(wrap);}}
+// diálogo
+const dlg=document.createElement('div');dlg.id='mde-rep';dlg.hidden=true;dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','mde-rep-t');
+dlg.innerHTML=`<form class="box" id="mde-rep-form">
+  <h2 id="mde-rep-t">Reportar en este simulador</h2>
+  <p class="sub" id="mde-rep-sim"></p>
+  <div class="row2">
+    <label class="f">Tipo<select id="mde-rep-type"><option>Error</option><option>Algo confuso</option><option>Sugerencia</option><option>Comentario</option></select></label>
+    <label class="f">Tu nombre<input type="text" id="mde-rep-author" maxlength="60" placeholder="Opcional"></label>
+  </div>
+  <label class="f">Qué pasó o qué proponés<textarea id="mde-rep-text" maxlength="4000" required placeholder="Por ejemplo: al mover q₀ cerca del cable la flecha de B desaparece."></textarea></label>
+  <label class="chk"><input type="checkbox" id="mde-rep-img" checked> Adjuntar una imagen del lienzo tal como está ahora</label>
+  <details><summary>Configuración que se guarda con el reporte</summary><pre id="mde-rep-cfg"></pre></details>
+  <p class="msg" id="mde-rep-msg"></p>
+  <div class="acts"><button type="button" id="mde-rep-cancel">Cancelar</button><button type="submit" class="ok" id="mde-rep-save">Guardar reporte</button></div>
+</form>`;
+document.body.appendChild(dlg);
+const clean=s=>(s||'').replace(/\s+/g,' ').trim();
+const labOf=el=>{const l=el.id&&document.querySelector(`label[for="${el.id}"]`);if(!l&&el.tagName==='SELECT'){const p=el.previousElementSibling;if(p&&p.classList.contains('lbl'))return clean(p.textContent);}return clean(l?l.textContent:(el.closest('label')?el.closest('label').textContent:(el.getAttribute('aria-label')||el.id)));};
+const shown=el=>!el.closest('[hidden]');
+function snapshot(){const out=[],sec=(s,items)=>{items=items.filter(Boolean);if(items.length)out.push({s,items});};
+  const aside=document.querySelector('aside')||document;
+  sec('Opciones elegidas',[...aside.querySelectorAll('[aria-pressed="true"]'),...document.querySelectorAll('.toolbar [aria-pressed="true"]')].filter(shown).map(b=>clean(b.textContent)).filter((v,i,a)=>a.indexOf(v)===i));
+  const vals=[...aside.querySelectorAll('select')].filter(s=>shown(s)&&!s.closest('#mde-rep')).map(s=>labOf(s)+': '+clean(s.options[s.selectedIndex]&&s.options[s.selectedIndex].text));
+  aside.querySelectorAll('input[type=range]').forEach(r=>{if(!shown(r))return;const v=$(r.id+'-v');vals.push(labOf(r)+': '+clean(v?v.textContent:r.value));});
+  const q=$('q0flip');if(q)vals.push('Carga de prueba: '+clean(q.textContent).replace(/ · invertir signo$/,''));
+  sec('Valores',vals);
+  const cks=[...aside.querySelectorAll('input[type=checkbox]')].filter(shown);
+  sec('Activado',cks.filter(c=>c.checked).map(labOf));sec('Desactivado',cks.filter(c=>!c.checked).map(labOf));
+  const sb=$('sum-box');if(sb&&!sb.hidden&&clean(sb.innerText))sec('Resumen en el lienzo',sb.innerText.split('\n').map(clean));
+  return out;}
+const cfgText=c=>c.map(x=>x.s+':\n'+x.items.map(i=>'  · '+i).join('\n')).join('\n');
+function shot(){try{const c=$('cv');if(!c||!c.width)return null;const w=Math.min(720,c.width),h=Math.round(c.height*w/c.width),t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d');
+  g.fillStyle=getComputedStyle(document.body).backgroundColor||'#fff';g.fillRect(0,0,w,h);g.drawImage(c,0,0,w,h);let d=t.toDataURL('image/jpeg',.72);if(d.length>180000)d=t.toDataURL('image/jpeg',.45);return d.length>230000?null:d;}catch(e){return null;}}
+let CFG=[];
+function open(){CFG=snapshot();$('mde-rep-sim').textContent=(SIM.id?SIM.id+' · ':'')+(SIM.title||document.title);$('mde-rep-cfg').textContent=cfgText(CFG)||'Sin controles.';
+  try{$('mde-rep-author').value=localStorage.getItem('mde-autor')||'';}catch(e){}
+  $('mde-rep-msg').textContent='';$('mde-rep-msg').className='msg';$('mde-rep-save').disabled=false;dlg.hidden=false;setTimeout(()=>$('mde-rep-text').focus(),30);}
+function close(){dlg.hidden=true;btn.focus();}
+btn.addEventListener('click',open);$('mde-rep-cancel').addEventListener('click',close);
+dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close();});
+function saveLocal(r){try{const k='mde-reportes',a=JSON.parse(localStorage.getItem(k)||'[]');a.push(r);try{localStorage.setItem(k,JSON.stringify(a));}catch(e){r.img=null;a[a.length-1]=r;localStorage.setItem(k,JSON.stringify(a));}return true;}catch(e){return false;}}
+const inFrame=(()=>{try{return window.parent&&window.parent!==window;}catch(e){return true;}})();
+$('mde-rep-form').addEventListener('submit',e=>{e.preventDefault();const text=$('mde-rep-text').value.trim();if(!text){$('mde-rep-text').focus();return;}
+  const author=$('mde-rep-author').value.trim();try{localStorage.setItem('mde-autor',author);}catch(_){}
+  const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),simId:SIM.id,simFile:SIM.file,simTitle:SIM.title||document.title,type:$('mde-rep-type').value,author,text,config:CFG,img:$('mde-rep-img').checked?shot():null,created:new Date().toISOString()};
+  $('mde-rep-save').disabled=true;const msg=$('mde-rep-msg');
+  const done=(t,warn)=>{msg.textContent=t;msg.className='msg'+(warn?' warn':'');$('mde-rep-text').value='';setTimeout(()=>{if(!warn)close();},warn?0:1400);$('mde-rep-save').disabled=false;};
+  if(inFrame){let acked=false;const on=ev=>{if(ev.source!==window.parent||!ev.data||ev.data.type!=='mde-report-ack'||ev.data.id!==r.id)return;acked=true;window.removeEventListener('message',on);
+      done(ev.data.where==='shared'?'Reporte guardado. Ya figura en el catálogo.':'Reporte guardado en este navegador. Figura en el catálogo y en el PDF.');};
+    window.addEventListener('message',on);window.parent.postMessage({type:'mde-report',report:r},'*');
+    setTimeout(()=>{if(acked)return;window.removeEventListener('message',on);saveLocal(r)?done('Guardado en este navegador. Abrí el simulador desde el catálogo para que el reporte llegue al PDF.',true):done('No se pudo guardar el reporte.',true);},4000);}
+  else{saveLocal(r)?done('Guardado en este navegador. Para que entre en el PDF, abrí los simuladores desde el catálogo.',true):done('No se pudo guardar: este navegador no permite guardar datos.',true);}
+});
+window.addEventListener('message',ev=>{if(inFrame&&ev.source===window.parent&&ev.data&&ev.data.type==='mde-open-report')open();});
+})();
+</script>
+</html>

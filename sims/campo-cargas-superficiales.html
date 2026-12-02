@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campo de Cargas Superficiales</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: vista de corte de la placa a la izquierda + panel de lecturas y controles a la derecha (abajo en móvil).
+   Los tres colores de región (A, B, C) se repiten igual en el lienzo, el gráfico y las ecuaciones. */
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5b6876; --line:#d3dae1; --card:#f3f6f8;
+  --canvas:#f8fafb; --pos:#d23c3c; --neg:#2f6fd0; --vec:#33414f; --flux:#6b7a89; --probe:#17202a;
+  --ra:#0f8a6c; --rb:#e07a10; --rc:#7b3fbf;
+  --ra-f:rgba(15,138,108,.16); --rb-f:rgba(224,122,16,.15); --rc-f:rgba(123,63,191,.12);
+  --accent:#0f7a6c; --pot:#b0457a; --test:#d08a00; --force:#7b3fbf; --grad:#5f8f00; --dv:#8b5a2b;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e;
+  --canvas:#0a0f14; --pos:#ff6b6b; --neg:#6ea8ff; --vec:#c9d3dc; --flux:#8796a5; --probe:#e3e9ef;
+  --ra:#4fd1bd; --rb:#ffa94d; --rc:#c39bff;
+  --ra-f:rgba(79,209,189,.16); --rb-f:rgba(255,169,77,.14); --rc-f:rgba(195,155,255,.13);
+  --accent:#4fd1bd; --pot:#f08ac0; --test:#ffc14d; --force:#c39bff; --grad:#b5e051; --dv:#d9a66b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1218; --panel:#151c24; --fg:#e3e9ef; --muted:#93a1ae; --line:#28323d; --card:#1b242e;
+  --canvas:#0a0f14; --pos:#ff6b6b; --neg:#6ea8ff; --vec:#c9d3dc; --flux:#8796a5; --probe:#e3e9ef;
+  --ra:#4fd1bd; --rb:#ffa94d; --rc:#c39bff;
+  --ra-f:rgba(79,209,189,.16); --rb-f:rgba(255,169,77,.14); --rc-f:rgba(195,155,255,.13);
+  --accent:#4fd1bd; --pot:#f08ac0; --test:#ffc14d; --force:#c39bff; --grad:#b5e051; --dv:#d9a66b; color-scheme:dark}
+html,body{height:100%}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:14px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;box-sizing:border-box}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;height:100%;min-height:560px}
+.app.collapsed{grid-template-columns:minmax(0,1fr)}
+.app.collapsed aside{display:none}
+@media (max-width:800px){.app{grid-template-columns:1fr;height:auto}.stage{height:62vh;min-height:360px}}
+.stage{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:6px;overflow:hidden;min-width:0;touch-action:none}
+.stage canvas{display:block;width:100%;height:100%}
+.hint{position:absolute;left:12px;top:10px;font-size:12px;color:var(--muted);pointer-events:none;max-width:60%}
+.show-panel{position:absolute;right:10px;top:10px;font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer;z-index:2}
+.legend-c{position:absolute;right:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:12px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.legend-c div{display:flex;gap:7px;align-items:center}
+.sq{width:12px;height:12px;border-radius:2px;flex:none;border:1.5px solid}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto;min-width:0}
+.head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:12.5px;line-height:1.45;margin:4px 0 0}
+.icon-btn{font:inherit;font-size:16px;line-height:1;width:32px;height:32px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:15px;letter-spacing:0}
+details[open]>summary::after{content:"−"}
+details[open]>summary{margin-bottom:12px}
+summary:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 6px;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btn{font:inherit;font-size:13px;padding:8px 10px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:500}
+.row{display:flex;flex-direction:column;gap:4px;margin-top:12px}
+.row .top{display:flex;justify-content:space-between;font-size:13px}
+.val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.toggles{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+.toggles input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.read{background:var(--card);border-radius:5px;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.read h3{font-size:12px;font-weight:600;margin:0}
+.f{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.f b{color:var(--fg);font-weight:500}
+.eq{border-left:3px solid var(--line);padding-left:8px}
+.eq.a{border-color:var(--ra)}.eq.b{border-color:var(--rb)}.eq.c{border-color:var(--rc)}
+.tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:10px;border:1px solid currentColor;font-family:var(--body)}
+#chart,#vchart{width:100%;height:170px;display:block;margin-top:6px}
+.clegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:6px}
+.clegend span{display:inline-flex;gap:5px;align-items:center}
+.ln{width:16px;height:0;border-top:2px solid}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.note p{margin:0 0 7px}
+.note ol{margin:0 0 7px;padding-left:18px}
+.note li{margin-bottom:5px}
+.note b{color:var(--fg);font-weight:600}
+.formula{font-family:var(--mono);color:var(--fg);background:var(--card);padding:6px 8px;border-radius:4px;display:block;margin:4px 0 8px;text-align:center}
+.credit{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;font-size:11px;line-height:1.5;color:var(--muted)}
+.credit a{color:var(--accent);font-weight:500}
+.credit p{margin:8px 0 0}
+.credit b{color:var(--fg);font-weight:500}
+</style>
+
+<div class="app">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <button class="show-panel" id="show-panel" hidden>Panel ⟨</button>
+    <div class="hint" id="hint">Vista de corte de un disco cargado. Arrastrá la sonda q₀ para medir el campo. Los colores muestran qué aproximación vale en cada zona.</div>
+    <div class="legend-c" id="legend-c"></div>
+  </div>
+  <aside>
+    <div class="head">
+      <div>
+        <h1>Campo de Cargas Superficiales</h1>
+        <p class="sub">Unidad 1, tema 6: campo de un disco con densidad superficial σ y de dos placas opuestas.</p>
+      </div>
+      <button class="icon-btn" id="hide-panel" aria-label="Ocultar panel" title="Ocultar panel">⟩</button>
+    </div>
+
+
+    <details id="d-config" open>
+      <summary>Configuración</summary>
+      <div class="grid2" role="group" aria-label="Configuración de placas">
+        <button class="btn" id="m-one" aria-pressed="true">Una placa</button>
+        <button class="btn" id="m-two" aria-pressed="false">Dos placas ±σ</button>
+      </div>
+      <div class="row">
+        <div class="top"><label for="sigma">Densidad σ</label><span class="val" id="sigma-v"></span></div>
+        <input type="range" id="sigma" min="-5" max="5" step="0.25" value="2">
+      </div>
+      <div class="row">
+        <div class="top"><label for="rad">Radio del disco R</label><span class="val" id="rad-v"></span></div>
+        <input type="range" id="rad" min="3" max="35" step="0.5" value="25">
+      </div>
+      <div class="row" id="r-sep" hidden>
+        <div class="top"><label for="sep">Separación d</label><span class="val" id="sep-v"></span></div>
+        <input type="range" id="sep" min="1" max="30" step="0.5" value="4">
+      </div>
+      <div class="row">
+        <div class="top"><label for="tol">Tolerancia de las aproximaciones</label><span class="val" id="tol-v"></span></div>
+        <input type="range" id="tol" min="2" max="30" step="1" value="20">
+      </div>
+      <button class="btn" id="q0flip" style="margin-top:10px;width:100%">q₀ = +1 nC · invertir signo</button>
+    </details>
+
+    <details id="d-show" open>
+      <summary>Mostrar</summary>
+      <div class="toggles">
+        <label><input type="checkbox" id="t-regions" checked> Regiones coloreadas</label>
+        <label><input type="checkbox" id="t-tags" checked> Etiquetas con valores</label>
+        <label><input type="checkbox" id="t-vec" checked> Vectores de campo E</label>
+        <label><input type="checkbox" id="t-lines"> Líneas de campo</label>
+        <label><input type="checkbox" id="t-grid" checked> Cuadrícula (cada 5 cm)</label>
+        <label><input type="checkbox" id="t-pot"> Potencial: equipotenciales y gráfico V</label>
+        <label><input type="checkbox" id="t-shade"> Sombrear el potencial (+ rojo, − azul)</label>
+        <label><input type="checkbox" id="t-gradgrid"> Gradiente ∇V en todo el plano</label>
+        <label><input type="checkbox" id="t-grad"> Gradiente ∇V en q₀, con su cálculo</label>
+      </div>
+      <span class="lbl" style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:14px 0 0">Aspecto de los vectores y textos</span>
+      <div class="row">
+        <div class="top"><label for="scale">Escala de las flechas</label><span class="val" id="scale-v">×1,00</span></div>
+        <input type="range" id="scale" min="-1" max="2" step="0.05" value="0">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gsize">Tamaño de los vectores de la grilla</label><span class="val" id="gsize-v">×1,00</span></div>
+        <input type="range" id="gsize" min="0.3" max="3" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gmin">Intensidad de los vectores de la grilla</label><span class="val" id="gmin-v">10 %</span></div>
+        <input type="range" id="gmin" min="0" max="100" step="5" value="10">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gw">Grosor de los vectores</label><span class="val" id="gw-v">×1,00</span></div>
+        <input type="range" id="gw" min="0.6" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="top"><label for="gtxt">Tamaño del texto en el lienzo</label><span class="val" id="gtxt-v">×1,20</span></div>
+        <input type="range" id="gtxt" min="0.8" max="2" step="0.05" value="1.2">
+      </div>
+    </details>
+    <details id="d-read" open>
+      <summary>Ecuaciones y gráfico</summary>
+      <div class="read" aria-live="polite" id="read"></div>
+      <span class="lbl" id="chart-t">Campo E_z sobre el eje</span>
+      <canvas id="chart"></canvas>
+      <div class="clegend" id="clegend"></div>
+      <div id="vchart-wrap" hidden>
+        <span class="lbl" id="vchart-t">Potencial V sobre el eje</span>
+        <canvas id="vchart"></canvas>
+        <div class="clegend"><span><i class="ln" style="border-color:var(--pot)"></i>V exacto</span><span><i class="ln" style="border-color:var(--grad);border-top-style:dashed"></i>Tangente en q₀: pendiente = ∂V/∂z = −E_z</span><span id="dv-leg" hidden><i class="ln" style="border-color:var(--dv)"></i>ΔV entre placas</span></div>
+      </div>
+    </details>
+
+    <details id="d-theory">
+      <summary>Teoría y experimentos</summary>
+      <div class="note">
+        <p><b>Densidad superficial.</b> Cuando la carga está repartida sobre una superficie, se describe con σ = dQ/dA, en C/m². Un disco de radio R tiene carga total Q = σ·πR².</p>
+        <p><b>Disco cargado, sobre su eje.</b> Sumando el aporte de cada anillo:</p>
+        <span class="formula">E = σ/(2ε₀) · [1 − z/√(z² + R²)]</span>
+        <p>De esa fórmula salen dos casos límite, que son las regiones de colores:</p>
+        <ol>
+          <li><b style="color:var(--ra)">Cerca (z ≪ R):</b> el corchete vale casi 1 y E ≈ σ/(2ε₀). No depende de la distancia: la placa parece un plano infinito y el campo es uniforme.</li>
+          <li><b style="color:var(--rc)">Lejos (z ≫ R):</b> E ≈ Q/(4πε₀z²). El disco se ve como una carga puntual y vuelve la Ley de Coulomb.</li>
+          <li><b style="color:var(--rb)">Transición:</b> ninguna de las dos aproximaciones alcanza la tolerancia elegida.</li>
+        </ol>
+        <p><b>Dos placas con +σ y −σ.</b> Cada placa aporta σ/(2ε₀). Entre las placas los dos aportes apuntan igual y se suman: E = σ/ε₀. Afuera apuntan en sentidos opuestos y se cancelan. Es el capacitor de placas planas, con diferencia de potencial V = E·d.</p>
+        <p><b>Experimentos para probar</b></p>
+        <ol>
+          <li>Con una placa, subí la sonda por el eje desde la placa. Mirá en el gráfico cómo la curva sale de la banda verde, pasa por la naranja y entra en la violeta.</li>
+          <li>Agrandá R. La zona verde crece: hace falta alejarse más para notar que la placa es finita.</li>
+          <li>Cambiá σ. Las regiones no cambian, solo la escala: el comportamiento depende de z/R, no de cuánta carga hay.</li>
+          <li>Con dos placas, achicá d. La zona uniforme queda más pareja y los efectos de borde se reducen. Agrandá d y el capacitor se parece cada vez menos al ideal.</li>
+          <li>Bajá la tolerancia a 5 %. Las regiones verde y violeta se achican: "aproximación válida" depende de cuánto error aceptes.</li>
+        </ol>
+        <p><b style="color:var(--pot)">Potencial.</b> Sobre el eje del disco, V = σ/2ε₀ · [√(z²+R²) − |z|]. Como E = −∇V, sobre el eje E_z = −dV/dz: la pendiente del gráfico de V, cambiada de signo, es el campo.</p>
+        <ol>
+          <li>Prendé "Potencial". Cerca de la placa, las equipotenciales son casi planas y paralelas, y V(z) es casi una recta: pendiente constante, campo uniforme (zona verde).</li>
+          <li>Lejos, las equipotenciales se vuelven círculos y V(z) se aplana como 1/r: el disco se ve como carga puntual (zona violeta).</li>
+          <li>Prendé "Gradiente ∇V en todo el plano" con "Vectores de campo E": las flechas verde lima apuntan al revés que las de E. En el capacitor, adentro todas son iguales y apuntan hacia la placa positiva.</li>
+          <li>Prendé "Gradiente ∇V en q₀". Cerca de la placa, la flecha verde lima apunta derecho hacia la placa y casi no cambia de largo al mover q₀: gradiente constante, campo uniforme.</li>
+          <li>En el capacitor, V baja en línea recta de una placa a la otra y casi no cambia afuera. Por eso E es uniforme adentro y casi nulo afuera.</li>
+        </ol>
+<p><b>Código de colores.</b> <b style="color:var(--pot)">V, potencial</b> (un número en cada punto) · <b style="color:var(--grad)">∇V, gradiente</b> (un vector que apunta hacia donde V sube más rápido) · <b style="color:var(--dv)">ΔV, diferencia de potencial</b> (lo que cambia V entre dos puntos). El campo cumple E = −∇V: tiene el mismo largo que el gradiente y sentido opuesto.</p>
+        <p>La vista es un corte vertical que pasa por el centro del disco. El campo se calcula sumando el aporte de cada elemento de carga del disco completo, en 3D.</p>
+      </div>
+    </details>
+
+    <footer class="credit">Simulación creada por <b>María del Mar Serra</b><br>UTN · Facultad Regional Tucumán · Generada con Claude
+      <p>Relacionada con la simulación <a href="https://phet.colorado.edu/es/simulations/capacitor-lab-basics" target="_blank" rel="noopener">«Lab de condensadores: Intro»</a> de <a href="https://phet.colorado.edu/es/" target="_blank" rel="noopener">PhET Interactive Simulations</a>, University of Colorado Boulder. Este simulador es independiente: no está afiliado ni respaldado por PhET.</p>
+      <p><b>Aviso.</b> Simulador hecho con fines educativos. Usa aproximaciones numéricas y simplificaciones, y puede contener errores o incongruencias. No reemplaza a la bibliografía de la cátedra ni a las simulaciones originales.</p>
+    </footer>
+  </aside>
+</div>
+
+<script>
+(()=>{
+var GV={size:1.5,min:.1,w:1,txt:1.2};
+// carga de prueba: borde amarillo (identifica a q₀) y símbolo rojo + o azul − (su signo)
+function q0Glyph(x,y,s){const r=10;ctx.fillStyle=T.card;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle=T.test;ctx.lineWidth=3.2;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();
+  ctx.strokeStyle=s>0?T.pos:T.neg;ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x-4.5,y);ctx.lineTo(x+4.5,y);if(s>0){ctx.moveTo(x,y-4.5);ctx.lineTo(x,y+4.5);}ctx.stroke();}
+const q0txt=()=>'q₀ = '+(S.q0s>0?'+':'−')+'1 nC';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const layer=document.createElement('canvas'),lctx=layer.getContext('2d');
+const K=8.99e9,E0=8.854e-12,PXM=1000; // 100 px = 10 cm
+let W=0,H=0,dpr=1,T={},dirty=true;
+const S={scale:2.5,q0s:1,mode:'one',sigma:2,R:.25,d:.04,tol:.20,probe:{x:0,z:.03},drag:false,
+  show:{shade:false,gradgrid:false,grad:false,pot:false,regions:true,tags:true,vec:true,lines:false,grid:true}};
+
+// ---------- física: disco en el plano z = z0, integrado en coordenadas polares ----------
+function tables(nr,nphi){const t={nr,nphi,c:[],s:[]};for(let j=0;j<nphi;j++){const p=(j+.5)*Math.PI/nphi;t.c.push(Math.cos(p));t.s.push(Math.sin(p));}return t;}
+const LO=tables(12,12),MID=tables(18,18),HI=tables(70,80);
+function disk(x,z,z0,sig,R,tb,out){const dr=R/tb.nr,dp=Math.PI/tb.nphi,dz=z-z0;let ex=0,ez=0;
+  for(let i=0;i<tb.nr;i++){const r=(i+.5)*dr,dq=2*sig*r*dr*dp;
+    for(let j=0;j<tb.nphi;j++){const sx=r*tb.c[j],sy=r*tb.s[j],dx=x-sx,d2=dx*dx+sy*sy+dz*dz+1e-10,inv=dq/(d2*Math.sqrt(d2));ex+=dx*inv;ez+=dz*inv;}}
+  out[0]+=K*ex;out[1]+=K*ez;}
+function plates(){const s=S.sigma*1e-6;return S.mode==='one'?[{z0:0,s}]:[{z0:S.d/2,s},{z0:-S.d/2,s:-s}];}
+function field(x,z,tb){const o=[0,0];for(const p of plates())disk(x,z,p.z0,p.s,S.R,tb,o);return o;}
+function diskV(x,z,z0,sig,R,tb){const dr=R/tb.nr,dp=Math.PI/tb.nphi,dz=z-z0;let v=0;
+  for(let i=0;i<tb.nr;i++){const r=(i+.5)*dr,dq=2*sig*r*dr*dp;for(let j=0;j<tb.nphi;j++){const dx=x-r*tb.c[j],sy=r*tb.s[j];v+=dq/Math.sqrt(dx*dx+sy*sy+dz*dz+1e-10);}}return K*v;}
+function potential(x,z,tb){let v=0;for(const p of plates())v+=diskV(x,z,p.z0,p.s,S.R,tb);return v;}
+// exactos sobre el eje (x = 0)
+const axV=z=>plates().reduce((a,p)=>{const u=z-p.z0;return a+p.s/(2*E0)*(Math.sqrt(u*u+S.R*S.R)-Math.abs(u));},0);
+const axE=z=>plates().reduce((a,p)=>{const u=z-p.z0;return a+Math.sign(u)*p.s/(2*E0)*(1-Math.abs(u)/Math.sqrt(u*u+S.R*S.R));},0);
+function fmtV(v){const a=Math.abs(v),t=x=>{const r=Math.abs(x)>=100?x.toFixed(0):Math.abs(x)>=10?x.toFixed(1):x.toFixed(2);return r.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'').replace('.',',');};
+  if(a>=1e6)return t(v/1e6)+' MV';if(a>=1e3)return t(v/1e3)+' kV';return t(v)+' V';}
+const MS=[[],[[3,2]],[[2,1]],[[3,1]],[[0,1]],[[3,0],[2,1]],[[0,2]],[[3,0]],[[3,0]],[[0,2]],[[0,1],[3,2]],[[0,1]],[[3,1]],[[2,1]],[[3,2]],[]];
+function potLevels(){const out=[];
+  if(S.mode==='one'){const V0=axV(0);for(let k=1;k<=9;k++)out.push(V0*k/10);}
+  else{const Vm=axV(S.d/2);for(let k=1;k<=4;k++){out.push(Vm*k/5,-Vm*k/5);}out.push(0);}return out;}
+let PG=null;
+function potGrid(){const cs=8,nx=Math.ceil(W/cs)+1,ny=Math.ceil(H/cs)+1,G=new Float64Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)G[j*nx+i]=potential(wx(i*cs),wz(j*cs),MID);PG={cs,nx,ny,G};}
+function rgba(hex,a){hex=hex.replace('#','');if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');const n=parseInt(hex,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;}
+function drawShade(c){const{cs,nx,ny,G}=PG;let mx=0;for(const v of G)mx=Math.max(mx,Math.abs(v));if(!mx)return;
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=(G[j*nx+i]+G[j*nx+i+1]+G[(j+1)*nx+i]+G[(j+1)*nx+i+1])/4;if(Math.abs(v)<mx*.01)continue;
+    c.fillStyle=rgba(v>0?T.pos:T.neg,Math.min(1,Math.abs(v)/mx)*.34);c.fillRect(i*cs,j*cs,cs,cs);}}
+function drawEquip(c){const{cs,nx,ny,G}=PG;
+  c.lineWidth=1.3;c.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;
+  for(const L of potLevels()){c.strokeStyle=T.pot;c.setLineDash(L===0?[6,4]:[3,3]);c.beginPath();let best=null,bs=-1e9;
+    for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){const v=[G[j*nx+i],G[j*nx+i+1],G[(j+1)*nx+i+1],G[(j+1)*nx+i]];
+      const k=(v[0]>L)<<3|(v[1]>L)<<2|(v[2]>L)<<1|(v[3]>L);if(!k||k===15)continue;const x0=i*cs,y0=j*cs,f=(a,b)=>(L-a)/(b-a);
+      const P=e=>e===0?[x0+cs*f(v[0],v[1]),y0]:e===1?[x0+cs,y0+cs*f(v[1],v[2])]:e===2?[x0+cs*f(v[3],v[2]),y0+cs]:[x0,y0+cs*f(v[0],v[3])];
+      for(const[a,b]of MS[k]){const p=P(a),q=P(b);c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);const mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,sc=(mx-W/2)+(H/2-my);
+        if(mx<W-70&&my>24&&my<H-30&&sc>bs){bs=sc;best=[mx,my];}}}
+    c.stroke();c.setLineDash([]);
+    if(best){const t=fmtV(L),w=c.measureText(t).width+6;c.fillStyle=T.canvas;c.fillRect(best[0]+3,best[1]-7,w,14);c.fillStyle=T.pot;c.fillText(t,best[0]+6,best[1]+4);}}}
+const sigE=()=>Math.abs(S.sigma)*1e-6/(2*E0); // σ/2ε₀
+
+// región: 0 = A (plano / interior), 1 = B (transición / bordes), 2 = C (puntual / exterior)
+function region(x,z,E){const s=S.sigma*1e-6,m=Math.hypot(E[0],E[1])||1e-30,tol=S.tol;
+  if(S.mode==='one'){
+    const ez=Math.sign(z)*s/(2*E0);if(Math.hypot(E[0],E[1]-ez)/m<tol)return 0;
+    const Q=s*Math.PI*S.R*S.R,r2=x*x+z*z,r=Math.sqrt(r2),ep=K*Q/r2;
+    if(Math.hypot(E[0]-ep*x/r,E[1]-ep*z/r)/m<tol)return 2;return 1;}
+  const ein=s/E0;
+  if(Math.abs(z)<S.d/2&&Math.hypot(E[0],E[1]+ein)/Math.abs(ein)<tol)return 0;
+  if(m/Math.abs(ein)<tol)return 2;return 1;}
+const NAMES={one:['Como plano infinito','Transición','Como carga puntual'],two:['Campo uniforme','Efecto de borde','Campo casi nulo']};
+
+// ---------- coordenadas ----------
+const X=x=>W/2+x*PXM,Y=z=>H/2-z*PXM,wx=px=>(px-W/2)/PXM,wz=py=>(H/2-py)/PXM;
+const onPlate=(x,z,pad)=>Math.abs(x)<=S.R&&plates().some(p=>Math.abs(z-p.z0)<pad);
+
+// ---------- formato ----------
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(v,d=3){if(!isFinite(v))return'–';if(v===0)return'0';const e=Math.floor(Math.log10(Math.abs(v)));
+  if(e>=-2&&e<=3)return v.toFixed(Math.max(0,d-1-e)).replace('.',',');
+  let ee=e,str=(v/10**ee).toFixed(d-1);if(Math.abs(parseFloat(str))>=10){ee++;str=(v/10**ee).toFixed(d-1);}
+  return str.replace('.',',')+' × 10'+String(ee).split('').map(c=>SUP[c]).join('');}
+const n2=(v,d=1)=>v.toFixed(d).replace('.',',');
+const cm=m=>n2(m*100)+' cm';
+
+// ---------- dibujo ----------
+function tokens(){const s=getComputedStyle(document.documentElement);
+  ['canvas','fg','muted','line','card','pos','neg','vec','flux','probe','ra','rb','rc','ra-f','rb-f','rc-f','pot','grad','dv','test','force'].forEach(k=>T[k]=s.getPropertyValue('--'+k).trim());T.mono=s.getPropertyValue('--mono');}
+function arrow(c,x,y,dx,dy,col,w=1.5){const L=Math.hypot(dx,dy);if(L<2)return;w*=GV.w;const ux=dx/L,uy=dy/L,h=Math.min(8,3+L*.3);
+  c.strokeStyle=col;c.fillStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(x+dx-ux*h*.8,y+dy-uy*h*.8);c.stroke();
+  c.beginPath();c.moveTo(x+dx,y+dy);c.lineTo(x+dx-ux*h-uy*h*.5,y+dy-uy*h+ux*h*.5);c.lineTo(x+dx-ux*h+uy*h*.5,y+dy-uy*h-ux*h*.5);c.closePath();c.fill();}
+
+function buildLayer(){
+  layer.width=W*dpr;layer.height=H*dpr;const c=lctx;c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle=T.canvas;c.fillRect(0,0,W,H);
+  const fills=[T['ra-f'],T['rb-f'],T['rc-f']];
+  if(S.show.regions){const cs=8;
+    for(let py=0;py<H;py+=cs)for(let px=0;px<W;px+=cs){const x=wx(px+cs/2),z=wz(py+cs/2);
+      let r;if(onPlate(x,z,S.R/MID.nr*.9))r=0;else r=region(x,z,field(x,z,MID));
+      c.fillStyle=fills[r];c.fillRect(px,py,cs,cs);}}
+  PG=null;if(S.show.pot&&S.sigma!==0){potGrid();if(S.show.shade)drawShade(c);}
+  if(S.show.grid){c.strokeStyle=T.line;c.globalAlpha=.55;c.lineWidth=1;c.beginPath();
+    for(let x=W/2%50;x<W;x+=50){c.moveTo(x+.5,0);c.lineTo(x+.5,H);}for(let y=H/2%50;y<H;y+=50){c.moveTo(0,y+.5);c.lineTo(W,y+.5);}c.stroke();c.globalAlpha=1;
+    const x0=16,y0=H-18;c.strokeStyle=T.muted;c.fillStyle=T.muted;c.lineWidth=1.5;c.beginPath();c.moveTo(x0,y0);c.lineTo(x0+100,y0);c.moveTo(x0,y0-5);c.lineTo(x0,y0+5);c.moveTo(x0+100,y0-5);c.lineTo(x0+100,y0+5);c.stroke();
+    c.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;c.fillText('10 cm',x0+30,y0-8);}
+  // eje
+  c.strokeStyle=T.muted;c.setLineDash([3,5]);c.lineWidth=1;c.beginPath();c.moveTo(W/2,0);c.lineTo(W/2,H);c.stroke();c.setLineDash([]);
+  c.fillStyle=T.muted;c.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;c.fillText('eje z',W/2+6,16+24);
+  const Eref=S.mode==='one'?sigE():2*sigE();
+  if(S.show.vec&&S.sigma!==0){const sp=34;
+    for(let py=sp/2;py<H;py+=sp)for(let px=sp/2;px<W;px+=sp){const x=wx(px),z=wz(py);if(onPlate(x,z,.008))continue;
+      const E=field(x,z,LO),m=Math.hypot(E[0],E[1]);if(m<1e-9)continue;
+      c.globalAlpha=Math.min(1,Math.max(GV.min,m/Eref));const L=14*GV.size;arrow(c,px-E[0]/m*L/2,py+E[1]/m*L/2,E[0]/m*L,-E[1]/m*L,T.vec,1.3);}
+    c.globalAlpha=1;}
+  if(S.show.gradgrid&&S.sigma!==0){const sp=34,h=.002;
+    for(let py=sp;py<H;py+=sp)for(let px=sp;px<W;px+=sp){const x=wx(px),z=wz(py);if(onPlate(x,z,.01))continue;
+      const gx=(potential(x+h,z,LO)-potential(x-h,z,LO))/(2*h),gz=(potential(x,z+h,LO)-potential(x,z-h,LO))/(2*h),m=Math.hypot(gx,gz);if(m<1e-9)continue;
+      c.globalAlpha=Math.min(1,Math.max(GV.min,m/Eref));const L=14*GV.size;arrow(c,px-gx/m*L/2,py+gz/m*L/2,gx/m*L,-gz/m*L,T.grad,1.4);}
+    c.globalAlpha=1;}
+  if(S.show.pot&&S.sigma!==0)drawEquip(c);
+  if(S.show.lines&&S.sigma!==0)drawLines(c);
+  // placas
+  for(const p of plates()){const pos=p.s>0,col=pos?T.pos:T.neg,y=Y(p.z0),x1=X(-S.R),x2=X(S.R);
+    c.fillStyle=col;c.fillRect(x1,y-3,x2-x1,6);
+    c.strokeStyle=T.canvas;c.lineWidth=1.6;const n=Math.max(3,Math.round((x2-x1)/22));
+    for(let i=0;i<n;i++){const cx=x1+(i+.5)*(x2-x1)/n;c.beginPath();c.moveTo(cx-2.5,y);c.lineTo(cx+2.5,y);if(pos){c.moveTo(cx,y-2.5);c.lineTo(cx,y+2.5);}c.stroke();}
+    c.fillStyle=col;c.font='500 '+(12*GV.txt).toFixed(1)+'px '+T.mono;c.fillText((pos?'+':'−')+'σ',x2+8,y+4);}
+  // radio R
+  const yR=Y(plates()[0].z0)+(S.mode==='one'?20:-20);
+  c.strokeStyle=T.muted;c.lineWidth=1;c.beginPath();c.moveTo(X(0),yR);c.lineTo(X(S.R),yR);c.moveTo(X(S.R),yR-4);c.lineTo(X(S.R),yR+4);c.stroke();
+  c.fillStyle=T.muted;c.font=''+(11*GV.txt).toFixed(1)+'px '+T.mono;c.fillText('R = '+cm(S.R),X(S.R/2)-26,yR+(S.mode==='one'?14:-6));
+  if(S.mode==='two'){const xd=X(S.R)+44;c.beginPath();c.moveTo(xd,Y(S.d/2));c.lineTo(xd,Y(-S.d/2));c.moveTo(xd-4,Y(S.d/2));c.lineTo(xd+4,Y(S.d/2));c.moveTo(xd-4,Y(-S.d/2));c.lineTo(xd+4,Y(-S.d/2));c.stroke();c.fillText('d',xd+6,H/2+4);}
+}
+
+function drawLines(c){const ps=plates(),src=ps.filter(p=>p.s>0),starts=src.length?src:ps,dir=src.length?1:-1,n=14;
+  c.strokeStyle=T.flux;c.lineWidth=1.1;c.globalAlpha=.8;
+  for(const p of starts)for(const side of [1,-1])for(let i=0;i<n;i++){
+    let x=-S.R+(i+.5)*2*S.R/n,z=p.z0+side*.004,marks=[];c.beginPath();c.moveTo(X(x),Y(z));
+    for(let k=0;k<420;k++){let E=field(x,z,LO),m=Math.hypot(E[0],E[1]);if(m<1e-6)break;const h=.004*dir;
+      const mx=x+E[0]/m*h/2,mz=z+E[1]/m*h/2;E=field(mx,mz,LO);m=Math.hypot(E[0],E[1]);if(m<1e-6)break;
+      x+=E[0]/m*h;z+=E[1]/m*h;c.lineTo(X(x),Y(z));if(k===14||k%110===80)marks.push([X(x),Y(z),E[0]/m*dir,-E[1]/m*dir]);
+      if(X(x)<-40||X(x)>W+40||Y(z)<-40||Y(z)>H+40)break;
+      if(k>3&&ps.some(o=>o!==p&&Math.abs(z-o.z0)<.004&&Math.abs(x)<=S.R))break;}
+    c.stroke();for(const[mx,my,ux,uy]of marks)arrow(c,mx-ux*5,my-uy*5,ux*7,uy*7,T.flux,1.1);}
+  c.globalAlpha=1;}
+
+function gArrowPair(cx,cy,gxs,gys,len,col){ // flecha ∇V + equipotencial local con marca de 90°
+  const m=Math.hypot(gxs,gys);if(!m)return;const ux=gxs/m,uy=gys/m,L=len;
+  arrow(ctx,cx,cy,ux*L,uy*L,col,3);
+  const tx=-uy,ty=ux,s=34;ctx.strokeStyle=T.pot;ctx.lineWidth=1.6;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(cx-tx*s,cy-ty*s);ctx.lineTo(cx+tx*s,cy+ty*s);ctx.stroke();ctx.setLineDash([]);
+  const q=9;ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx+tx*q,cy+ty*q);ctx.lineTo(cx+tx*q+ux*q,cy+ty*q+uy*q);ctx.lineTo(cx+ux*q,cy+uy*q);ctx.stroke();}
+const HG=.002;
+function gradAt(x,z){return[(potential(x+HG,z,HI)-potential(x-HG,z,HI))/(2*HG),(potential(x,z+HG,HI)-potential(x,z-HG,HI))/(2*HG)];}
+let TAGS=[];
+function tag(x,y,ux,uy,text,col){TAGS.push({x,y,ux,uy,text,col});}
+function drawTags(){if(!S.show.tags)return;ctx.font='500 '+(11.5*GV.txt).toFixed(1)+'px '+T.mono;const placed=[];
+  for(const t of TAGS){const w=ctx.measureText(t.text).width+12,h=Math.round(20*GV.txt);let bx=t.x+t.ux*(w/2+10)-w/2,by=t.y+t.uy*(h/2+10)-h/2;
+    bx=Math.min(Math.max(bx,4),W-w-4);by=Math.min(Math.max(by,4),H-h-4);
+    for(const p of placed)if(bx<p.x+p.w&&bx+w>p.x&&by<p.y+p.h&&by+h>p.y)by=p.y+p.h+3;placed.push({x:bx,y:by,w,h});
+    ctx.fillStyle=T.card;ctx.strokeStyle=t.col;ctx.lineWidth=1.2;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(bx,by,w,h,10);else ctx.rect(bx,by,w,h);ctx.fill();ctx.stroke();
+    ctx.fillStyle=T.fg;ctx.textBaseline='middle';ctx.fillText(t.text,bx+6,by+h/2+.5);ctx.textBaseline='alphabetic';}}
+
+function probeInfo(){const p=S.probe,E=field(p.x,p.z,HI),m=Math.hypot(E[0],E[1]);
+  const r=onPlate(p.x,p.z,.003)?0:region(p.x,p.z,E);return{E,m,r};}
+
+function draw(){if(!W)return;
+  if(dirty){tokens();buildLayer();dirty=false;}
+  ctx.drawImage(layer,0,0,W,H);TAGS=[];
+  const p=S.probe,info=probeInfo(),px=X(p.x),py=Y(p.z),rc=[T.ra,T.rb,T.rc][info.r];
+  if(info.m>0){const Eref=S.mode==='one'?sigE():2*sigE(),L=Math.min(420,Math.max(10,60*info.m/Eref*S.scale)),ux=info.E[0]/info.m,uy=-info.E[1]/info.m;
+    arrow(ctx,px,py,ux*L,uy*L,T.vec,3);tag(px+ux*L,py+uy*L,ux,uy,'E = '+sci(info.m)+' N/C',T.vec);
+    const fs=S.q0s*.7;ctx.setLineDash([5,3]);arrow(ctx,px+uy*6,py-ux*6,ux*L*fs,uy*L*fs,T.force,2.2);ctx.setLineDash([]);tag(px+uy*6+ux*L*fs,py-ux*6+uy*L*fs,uy,-ux,'F = '+sci(info.m*1e-9)+' N',T.force);
+    tag(px,py,-ux,-uy,NAMES[S.mode][info.r],rc);}
+  if(S.show.grad&&S.sigma!==0){const[gx,gz]=gradAt(p.x,p.z),gm=Math.hypot(gx,gz);info.G=[gx,gz];
+    if(gm){const Eref=S.mode==='one'?sigE():2*sigE(),L=Math.min(420,Math.max(10,60*gm/Eref*S.scale)),ux=gx/gm,uy=-gz/gm;gArrowPair(px,py,gx,-gz,L,T.grad);tag(px+ux*L,py+uy*L,ux,uy,'∇V = '+sci(gm)+' V/m',T.grad);}}
+  q0Glyph(px,py,S.q0s);
+  ctx.fillStyle=T.test;
+  ctx.font=''+(12*GV.txt).toFixed(1)+'px '+T.mono;ctx.fillText(q0txt(),px+10,py-10);
+  if(S.show.pot){info.V=potential(p.x,p.z,HI);tag(px,py,0,1,'V = '+fmtV(info.V),T.pot);}
+  drawTags();readouts(info);chart();vchart();}
+
+// ---------- lecturas ----------
+function readouts(info){const s=S.sigma*1e-6,p=S.probe,z=Math.abs(p.z),R=S.R,el=$('read');
+  const reg=`<span class="tag" style="color:var(--r${'abc'[info.r]})">${NAMES[S.mode][info.r]}</span>`;
+  const probe=`<div><h3>En la sonda q₀ ${reg}</h3><div class="f">x = ${cm(p.x)} · z = ${cm(p.z)}<br>E = <b>${sci(info.m)} N/C</b> (cálculo numérico sobre el disco completo)<br><span style="color:var(--force)">F = q₀·E = ${S.q0s>0?'+':'−'}1 nC · E = <b>${sci(info.m*1e-9)} N</b>${S.q0s<0?' (q₀ negativa: F apunta contra E)':''}</span>${S.show.grad&&info.G?`<br><span style="color:var(--grad)">∇V ≈ [V(x+h)−V(x−h), V(z+h)−V(z−h)] / 2h, con h = 2 mm<br>∂V/∂x = <b>${sci(info.G[0])} V/m</b> · ∂V/∂z = <b>${sci(info.G[1])} V/m</b><br>|∇V| = <b>${sci(Math.hypot(info.G[0],info.G[1]))} V/m</b>, igual a |E| con sentido opuesto</span>`:''}${S.show.pot?`<br><span style="color:var(--pot)">V = <b>${fmtV(info.V)}</b></span>`:''}</div></div>`;
+  if(S.mode==='one'){const Q=s*Math.PI*R*R,sq=Math.sqrt(z*z+R*R),ex=Math.abs(s)/(2*E0)*(1-z/sq),inf=Math.abs(s)/(2*E0),pt=K*Math.abs(Q)/(z*z||1e-12);
+    el.innerHTML=probe+`<div class="f">Carga total: Q = σ·πR² = ${sci(S.sigma)}×10⁻⁶ · π · (${n2(R,3)})² = <b>${sci(Q)} C</b></div>
+    <div class="f">Con z = ${cm(z)}, sobre el eje:</div>
+    <div class="eq"><div class="f">Exacto: E = σ/2ε₀ · [1 − z/√(z²+R²)]<br>= ${sci(inf)} · [1 − ${n2(z,3)}/${n2(sq,3)}] = <b>${sci(ex)} N/C</b></div></div>
+    <div class="eq a"><div class="f">Plano infinito: E ≈ σ/2ε₀ = <b>${sci(inf)} N/C</b> · error ${n2(Math.abs(inf-ex)/ex*100)} %</div></div>
+    <div class="eq c"><div class="f">Carga puntual: E ≈ kQ/z² = <b>${sci(pt)} N/C</b> · error ${n2(Math.abs(pt-ex)/ex*100)} %</div></div>${S.show.pot?`
+    <div class="f" style="color:var(--pot)">Potencial exacto sobre el eje: V = σ/2ε₀ · [√(z²+R²) − z]<br>= ${sci(inf)} · [${n2(sq,3)} − ${n2(z,3)}] = <b>${fmtV(inf*(sq-z)*Math.sign(s))}</b></div>`:''}`;}
+  else{const ein=Math.abs(s)/E0;
+    el.innerHTML=probe+`<div class="eq a"><div class="f">Entre las placas: E = σ/2ε₀ + σ/2ε₀ = σ/ε₀ = <b>${sci(ein)} N/C</b><br>V = E·d = ${sci(ein)} · ${n2(S.d,3)} = <b>${sci(ein*S.d)} V</b></div></div>
+    <div class="eq c"><div class="f">Afuera (ideal): E = σ/2ε₀ − σ/2ε₀ = <b>0</b></div></div>
+    <div class="eq b"><div class="f">Bordes: el campo se curva y escapa. Las placas finitas no cumplen el ideal cerca del borde ni lejos de ellas.</div></div>${S.show.pot?`
+    <div class="f" style="color:var(--pot)">Potencial sobre el eje: placa + a ${fmtV(axV(S.d/2))}, placa − a ${fmtV(axV(-S.d/2))}</div><div class="f" style="color:var(--dv)">ΔV = V₊ − V₋ = <b>${fmtV(axV(S.d/2)-axV(-S.d/2))}</b> (ideal E·d = ${fmtV(ein*S.d)})</div>`:''}`;}}
+
+// ---------- gráfico: E_z sobre el eje, con bandas por región ----------
+const gc=$('chart'),g=gc.getContext('2d');
+function chart(){const w=gc.clientWidth,h=gc.clientHeight;if(!w)return;gc.width=w*dpr;gc.height=h*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  const s=S.sigma*1e-6,ymax=(S.mode==='one'?sigE():2*sigE())*1.15||1;g.font='11px '+T.mono;
+  const L=Math.max(50,g.measureText('−'+sci(ymax/1.15,2)).width+10),Rt=10,Tp=8,B=26,pw=w-L-Rt,ph=h-Tp-B,zmax=Math.max(.05,H/2/PXM);
+  const gx=z=>L+(z+zmax)/(2*zmax)*pw,gy=e=>Tp+ph/2-Math.max(-1.1,Math.min(1.1,e/ymax))*ph/2;
+  const fills=[T['ra-f'],T['rb-f'],T['rc-f']],N=Math.round(pw/3);
+  // bandas
+  for(let i=0;i<N;i++){const z=-zmax+(i+.5)*2*zmax/N;let r;if(onPlate(0,z,S.R/MID.nr*.9))r=0;else r=region(0,z,field(0,z,MID));g.fillStyle=fills[r];g.fillRect(gx(z-zmax/N),Tp,pw/N+.5,ph);}
+  g.strokeStyle=T.line;g.lineWidth=1;g.beginPath();g.moveTo(L,Tp);g.lineTo(L,Tp+ph);g.moveTo(L,gy(0));g.lineTo(L+pw,gy(0));g.stroke();
+  g.fillStyle=T.muted;g.font='11px '+T.mono;g.textAlign='right';g.fillText(sci(ymax/1.15,2),L-4,gy(ymax/1.15)+4);g.fillText('0',L-4,gy(0)+4);g.fillText('−'+sci(ymax/1.15,2),L-4,gy(-ymax/1.15)+4);
+  g.textAlign='center';const st=zmax>.3?.2:.1;for(let z=-Math.floor(zmax/st)*st;z<=zmax+1e-9;z+=st)g.fillText(Math.round(z*100),gx(z),h-8);
+  g.textAlign='right';g.fillText('z (cm)',L+pw,gy(0)-6);g.textAlign='left';g.fillText('E_z (N/C)',L+4,Tp+11);
+  // aproximaciones
+  const line=(f,col,dash,wd=1.6)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();let on=false;
+    for(let i=0;i<=pw;i+=2){const z=-zmax+i/pw*2*zmax,v=f(z);if(v===null||!isFinite(v)){on=false;continue;}const y=gy(v);if(!on){g.moveTo(L+i,y);on=true;}else g.lineTo(L+i,y);}g.stroke();g.setLineDash([]);};
+  if(S.mode==='one'){const Q=s*Math.PI*S.R*S.R;
+    line(z=>Math.sign(z)*s/(2*E0),T.ra,[5,4]);
+    line(z=>Math.abs(z)<.01?null:Math.sign(z)*K*Q/(z*z),T.rc,[2,3]);
+    line(z=>Math.sign(z)*s/(2*E0)*(1-Math.abs(z)/Math.sqrt(z*z+S.R*S.R)),T.fg,[],2.2);}
+  else{line(z=>Math.abs(z)<S.d/2?-s/E0:0,T.ra,[5,4]);line(z=>field(0,z,MID)[1],T.fg,[],2.2);}
+  // sonda
+  const pz=S.probe.z;if(Math.abs(pz)<=zmax){g.strokeStyle=T.probe;g.setLineDash([2,3]);g.beginPath();g.moveTo(gx(pz),Tp);g.lineTo(gx(pz),Tp+ph);g.stroke();g.setLineDash([]);
+    const v=S.mode==='one'?Math.sign(pz)*s/(2*E0)*(1-Math.abs(pz)/Math.sqrt(pz*pz+S.R*S.R)):field(0,pz,MID)[1];
+    g.fillStyle=T.probe;g.beginPath();g.arc(gx(pz),gy(v),4,0,7);g.fill();}
+  $('clegend').innerHTML=S.mode==='one'
+    ?`<span><i class="ln" style="border-color:var(--fg)"></i>Exacto</span><span><i class="ln" style="border-color:var(--ra);border-top-style:dashed"></i>Plano infinito</span><span><i class="ln" style="border-color:var(--rc);border-top-style:dotted"></i>Carga puntual</span>`
+    :`<span><i class="ln" style="border-color:var(--fg)"></i>Placas finitas</span><span><i class="ln" style="border-color:var(--ra);border-top-style:dashed"></i>Capacitor ideal</span>`;
+  $('chart-t').textContent=S.mode==='one'?'Campo E_z sobre el eje del disco':'Campo E_z sobre el eje del capacitor';}
+
+const vc=$('vchart'),vg=vc.getContext('2d');
+function vchart(){const on=S.show.pot&&S.sigma!==0;$('vchart-wrap').hidden=!on;if(!on)return;const w=vc.clientWidth,h=vc.clientHeight;if(!w)return;
+  vc.width=w*dpr;vc.height=h*dpr;vg.setTransform(dpr,0,0,dpr,0,0);
+  const zmax=Math.max(.05,H/2/PXM),N=240,zs=[],vs=[];for(let i=0;i<=N;i++){const z=-zmax+2*zmax*i/N;zs.push(z);vs.push(axV(z));}
+  let lo=Math.min(...vs,0),hi=Math.max(...vs,0);const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;vg.font='11px '+T.mono;
+  const L=Math.max(50,vg.measureText(fmtV(lo)).width+10,vg.measureText(fmtV(hi)).width+10),Rt=10,Tp=8,B=26,pw=w-L-Rt,ph=h-Tp-B;
+  const gx=z=>L+(z+zmax)/(2*zmax)*pw,gy=v=>Tp+ph-(v-lo)/(hi-lo)*ph,fills=[T['ra-f'],T['rb-f'],T['rc-f']],NB=Math.round(pw/3);
+  if(S.show.regions)for(let i=0;i<NB;i++){const z=-zmax+(i+.5)*2*zmax/NB;let r;if(onPlate(0,z,S.R/MID.nr*.9))r=0;else r=region(0,z,field(0,z,MID));vg.fillStyle=fills[r];vg.fillRect(gx(z-zmax/NB),Tp,pw/NB+.5,ph);}
+  vg.strokeStyle=T.line;vg.lineWidth=1;vg.beginPath();vg.moveTo(L,Tp);vg.lineTo(L,Tp+ph);vg.moveTo(L,gy(0));vg.lineTo(L+pw,gy(0));vg.stroke();
+  vg.fillStyle=T.muted;vg.textAlign='right';vg.fillText(fmtV(hi),L-4,Tp+9);vg.fillText(fmtV(lo),L-4,Tp+ph);vg.fillText('0',L-4,gy(0)+4);
+  vg.textAlign='center';const st=zmax>.3?.2:.1;for(let z=-Math.floor(zmax/st)*st;z<=zmax+1e-9;z+=st)vg.fillText(Math.round(z*100),gx(z),h-8);
+  vg.textAlign='right';vg.fillText('z (cm)',L+pw,gy(0)-6);vg.textAlign='left';vg.fillText('V',L+4,Tp+11);
+  vg.save();vg.beginPath();vg.rect(L,Tp,pw,ph);vg.clip();
+  vg.strokeStyle=T.pot;vg.lineWidth=2.2;vg.beginPath();zs.forEach((z,i)=>{i?vg.lineTo(gx(z),gy(vs[i])):vg.moveTo(gx(z),gy(vs[i]));});vg.stroke();
+  $('dv-leg').hidden=S.mode!=='two';
+  if(S.mode==='two'){const Vp=axV(S.d/2),Vm=axV(-S.d/2),xb=L+pw-10;vg.strokeStyle=T.dv;vg.lineWidth=1.8;vg.beginPath();
+    vg.moveTo(xb,gy(Vp));vg.lineTo(xb,gy(Vm));vg.moveTo(xb-5,gy(Vp));vg.lineTo(xb+5,gy(Vp));vg.moveTo(xb-5,gy(Vm));vg.lineTo(xb+5,gy(Vm));vg.stroke();
+    vg.setLineDash([2,3]);vg.beginPath();vg.moveTo(gx(S.d/2),gy(Vp));vg.lineTo(xb,gy(Vp));vg.moveTo(gx(-S.d/2),gy(Vm));vg.lineTo(xb,gy(Vm));vg.stroke();vg.setLineDash([]);
+    vg.fillStyle=T.dv;vg.font='500 11px '+T.mono;vg.textAlign='right';const dl='ΔV = '+fmtV(Vp-Vm),dw=vg.measureText(dl).width;vg.fillStyle=T.card;vg.fillRect(xb-dw-10,gy(0)+6,dw+6,15);vg.fillStyle=T.dv;vg.fillText(dl,xb-7,gy(0)+17);vg.textAlign='left';}
+  const z0=S.probe.z;if(Math.abs(z0)<=zmax){const V0=axV(z0),sl=-axE(z0),sp=zmax*.22;
+    vg.strokeStyle=T.grad;vg.lineWidth=1.8;vg.setLineDash([5,4]);vg.beginPath();vg.moveTo(gx(z0-sp),gy(V0-sl*sp));vg.lineTo(gx(z0+sp),gy(V0+sl*sp));vg.stroke();vg.setLineDash([]);
+    vg.fillStyle=T.probe;vg.beginPath();vg.arc(gx(z0),gy(V0),4.5,0,7);vg.fill();vg.restore();
+    vg.fillStyle=T.fg;vg.font='500 11px '+T.mono;const lab='dV/dz = '+sci(sl,2)+' V/m';vg.fillText(lab,Math.min(Math.max(gx(z0)+8,L+4),L+pw-vg.measureText(lab).width),Math.max(Math.min(gy(V0)-10,Tp+ph-6),Tp+22));}
+  else vg.restore();
+  $('vchart-t').textContent=S.mode==='one'?'Potencial V sobre el eje del disco':'Potencial V sobre el eje del capacitor';}
+function legend(){const n=NAMES[S.mode];$('legend-c').innerHTML=['a','b','c'].map((k,i)=>`<div><span class="sq" style="background:var(--r${k}-f);border-color:var(--r${k})"></span>${n[i]}</div>`).join('');}
+
+// ---------- controles ----------
+function ui(){$('sigma-v').textContent=(S.sigma>0?'+':S.sigma<0?'−':'')+n2(Math.abs(S.sigma),2)+' μC/m²';$('rad-v').textContent=cm(S.R);$('sep-v').textContent=cm(S.d);$('tol-v').textContent=Math.round(S.tol*100)+' %';
+  $('m-one').setAttribute('aria-pressed',S.mode==='one');$('m-two').setAttribute('aria-pressed',S.mode==='two');$('r-sep').hidden=S.mode!=='two';legend();}
+const upd=()=>{dirty=true;ui();draw();};
+$('m-one').onclick=()=>{S.mode='one';S.probe={x:0,z:.03};upd();};
+$('m-two').onclick=()=>{S.mode='two';S.probe={x:0,z:0};upd();};
+$('sigma').oninput=e=>{S.sigma=parseFloat(e.target.value)||.25*Math.sign(S.sigma||1);upd();};
+$('rad').oninput=e=>{S.R=parseFloat(e.target.value)/100;upd();};
+$('sep').oninput=e=>{S.d=parseFloat(e.target.value)/100;upd();};
+$('tol').oninput=e=>{S.tol=parseFloat(e.target.value)/100;upd();};
+$('scale').oninput=e=>{S.scale=2.5*10**parseFloat(e.target.value);$('scale-v').textContent='×'+(S.scale/2.5).toFixed(2).replace('.',',');draw();};
+$('q0flip').onclick=()=>{S.q0s=-S.q0s;$('q0flip').textContent=`q₀ = ${S.q0s>0?'+':'−'}1 nC · invertir signo`;draw();};
+
+[['t-shade','shade'],['t-gradgrid','gradgrid'],['t-grad','grad'],['t-pot','pot'],['t-regions','regions'],['t-vec','vec'],['t-lines','lines'],['t-grid','grid']].forEach(([id,k])=>$(id).onchange=e=>{S.show[k]=e.target.checked;upd();});
+$('t-tags').onchange=e=>{S.show.tags=e.target.checked;draw();};
+
+const app=document.querySelector('.app');
+function setPanel(open){app.classList.toggle('collapsed',!open);$('show-panel').hidden=open;try{localStorage.setItem('sup-panel',open?'1':'0');}catch(e){}}
+$('hide-panel').onclick=()=>setPanel(false);$('show-panel').onclick=()=>setPanel(true);
+try{if(localStorage.getItem('sup-panel')==='0')setPanel(false);}catch(e){}
+document.querySelectorAll('details').forEach(d=>{const k='sup-'+d.id;try{const v=localStorage.getItem(k);if(v!==null)d.open=v==='1';}catch(e){}
+  d.addEventListener('toggle',()=>{try{localStorage.setItem(k,d.open?'1':'0');}catch(e){}if(d.id==='d-read')draw();});});
+
+// ---------- arrastre de la sonda ----------
+function pos(e){const r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('button'))return;const p=pos(e);{S.drag=true;stage.setPointerCapture(e.pointerId);move(p);}});
+function move(p){S.probe.x=wx(Math.min(Math.max(p.x,8),W-8));S.probe.z=wz(Math.min(Math.max(p.y,8),H-8));draw();}
+stage.addEventListener('pointermove',e=>{if(S.drag)move(pos(e));});
+const up=()=>{S.drag=false;};stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);const r=stage.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);dirty=true;draw();}
+new ResizeObserver(resize).observe(stage);
+const retheme=()=>{dirty=true;draw();};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
+new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ui();requestAnimationFrame(resize);
+[['gsize','size',v=>'×'+(v/1.5).toFixed(2).replace('.',','),x=>1.5*parseFloat(x)],['gmin','min',v=>Math.round(v*100)+' %',x=>parseInt(x)/100],['gw','w',v=>'×'+v.toFixed(2).replace('.',','),parseFloat],['gtxt','txt',v=>'×'+v.toFixed(2).replace('.',','),parseFloat]]
+  .forEach(([id,k,fmt,parse])=>{const el=document.getElementById(id);el.oninput=()=>{GV[k]=parse(el.value);document.getElementById(id+'-v').textContent=fmt(GV[k]);try{dirty=true;}catch(_){}draw();};});
+})();
+</script>
+
+<script>window.MDE_SIM={"id": "1.06", "file": "campo-cargas-superficiales", "title": "Campo de cargas superficiales"};
+/* Módulo de reportes, común a todos los simuladores.
+   Dentro del catálogo (iframe) envía el reporte a la página principal;
+   abierto suelto, lo guarda en este navegador. */
+(()=>{
+const SIM=window.MDE_SIM||{id:'',file:'',title:document.title};
+const $=id=>document.getElementById(id);
+const css=`
+#mde-rep-btn{font:inherit;font-size:12.5px;font-weight:500;height:32px;padding:0 10px;flex:none;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#mde-rep-btn:hover{border-color:var(--accent);color:var(--accent)}
+.mde-head-btns{display:flex;gap:6px;flex:none}
+#mde-rep{position:fixed;inset:0;z-index:50;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#mde-rep[hidden]{display:none!important}
+#mde-rep .box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;width:min(520px,100%);max-height:calc(100% - 32px);overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;font-family:var(--body);font-size:13.5px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+#mde-rep h2{font-size:16px;margin:0;font-weight:600}
+#mde-rep .sub{color:var(--muted);font-size:12.5px;margin:-6px 0 0}
+#mde-rep label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+#mde-rep select,#mde-rep input[type=text],#mde-rep textarea{font:inherit;font-size:13.5px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px}
+#mde-rep textarea{min-height:110px;resize:vertical}
+#mde-rep .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#mde-rep .chk{display:flex;gap:8px;align-items:center;font-size:13px}
+#mde-rep details{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:var(--card)}
+#mde-rep summary{cursor:pointer;font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+#mde-rep details pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;margin:8px 0 0;color:var(--fg)}
+#mde-rep .acts{display:flex;gap:8px;justify-content:flex-end}
+#mde-rep .acts button{font:inherit;font-size:13px;padding:8px 14px;border-radius:5px;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer}
+#mde-rep .acts .ok{background:var(--accent);border-color:var(--accent);color:var(--panel);font-weight:600}
+#mde-rep .msg{font-size:12.5px;color:var(--accent);min-height:1em}
+#mde-rep .msg.warn{color:var(--muted)}
+@media (max-width:480px){#mde-rep .row2{grid-template-columns:1fr}}`;
+const st=document.createElement('style');st.textContent=css;document.head?document.head.appendChild(st):document.body.prepend(st);
+// botón en la cabecera del panel
+const head=document.querySelector('aside .head');
+const btn=document.createElement('button');btn.id='mde-rep-btn';btn.type='button';btn.title='Reportar un problema o dejar un comentario sobre este simulador';btn.innerHTML='<span aria-hidden="true">⚑</span> Reportar';
+if(head){const hide=$('hide-panel');const wrap=document.createElement('div');wrap.className='mde-head-btns';if(hide){hide.replaceWith(wrap);wrap.append(btn,hide);}else{wrap.append(btn);head.append(wrap);}}
+// diálogo
+const dlg=document.createElement('div');dlg.id='mde-rep';dlg.hidden=true;dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');dlg.setAttribute('aria-labelledby','mde-rep-t');
+dlg.innerHTML=`<form class="box" id="mde-rep-form">
+  <h2 id="mde-rep-t">Reportar en este simulador</h2>
+  <p class="sub" id="mde-rep-sim"></p>
+  <div class="row2">
+    <label class="f">Tipo<select id="mde-rep-type"><option>Error</option><option>Algo confuso</option><option>Sugerencia</option><option>Comentario</option></select></label>
+    <label class="f">Tu nombre<input type="text" id="mde-rep-author" maxlength="60" placeholder="Opcional"></label>
+  </div>
+  <label class="f">Qué pasó o qué proponés<textarea id="mde-rep-text" maxlength="4000" required placeholder="Por ejemplo: al mover q₀ cerca del cable la flecha de B desaparece."></textarea></label>
+  <label class="chk"><input type="checkbox" id="mde-rep-img" checked> Adjuntar una imagen del lienzo tal como está ahora</label>
+  <details><summary>Configuración que se guarda con el reporte</summary><pre id="mde-rep-cfg"></pre></details>
+  <p class="msg" id="mde-rep-msg"></p>
+  <div class="acts"><button type="button" id="mde-rep-cancel">Cancelar</button><button type="submit" class="ok" id="mde-rep-save">Guardar reporte</button></div>
+</form>`;
+document.body.appendChild(dlg);
+const clean=s=>(s||'').replace(/\s+/g,' ').trim();
+const labOf=el=>{const l=el.id&&document.querySelector(`label[for="${el.id}"]`);if(!l&&el.tagName==='SELECT'){const p=el.previousElementSibling;if(p&&p.classList.contains('lbl'))return clean(p.textContent);}return clean(l?l.textContent:(el.closest('label')?el.closest('label').textContent:(el.getAttribute('aria-label')||el.id)));};
+const shown=el=>!el.closest('[hidden]');
+function snapshot(){const out=[],sec=(s,items)=>{items=items.filter(Boolean);if(items.length)out.push({s,items});};
+  const aside=document.querySelector('aside')||document;
+  sec('Opciones elegidas',[...aside.querySelectorAll('[aria-pressed="true"]'),...document.querySelectorAll('.toolbar [aria-pressed="true"]')].filter(shown).map(b=>clean(b.textContent)).filter((v,i,a)=>a.indexOf(v)===i));
+  const vals=[...aside.querySelectorAll('select')].filter(s=>shown(s)&&!s.closest('#mde-rep')).map(s=>labOf(s)+': '+clean(s.options[s.selectedIndex]&&s.options[s.selectedIndex].text));
+  aside.querySelectorAll('input[type=range]').forEach(r=>{if(!shown(r))return;const v=$(r.id+'-v');vals.push(labOf(r)+': '+clean(v?v.textContent:r.value));});
+  const q=$('q0flip');if(q)vals.push('Carga de prueba: '+clean(q.textContent).replace(/ · invertir signo$/,''));
+  sec('Valores',vals);
+  const cks=[...aside.querySelectorAll('input[type=checkbox]')].filter(shown);
+  sec('Activado',cks.filter(c=>c.checked).map(labOf));sec('Desactivado',cks.filter(c=>!c.checked).map(labOf));
+  const sb=$('sum-box');if(sb&&!sb.hidden&&clean(sb.innerText))sec('Resumen en el lienzo',sb.innerText.split('\n').map(clean));
+  return out;}
+const cfgText=c=>c.map(x=>x.s+':\n'+x.items.map(i=>'  · '+i).join('\n')).join('\n');
+function shot(){try{const c=$('cv');if(!c||!c.width)return null;const w=Math.min(720,c.width),h=Math.round(c.height*w/c.width),t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d');
+  g.fillStyle=getComputedStyle(document.body).backgroundColor||'#fff';g.fillRect(0,0,w,h);g.drawImage(c,0,0,w,h);let d=t.toDataURL('image/jpeg',.72);if(d.length>180000)d=t.toDataURL('image/jpeg',.45);return d.length>230000?null:d;}catch(e){return null;}}
+let CFG=[];
+function open(){CFG=snapshot();$('mde-rep-sim').textContent=(SIM.id?SIM.id+' · ':'')+(SIM.title||document.title);$('mde-rep-cfg').textContent=cfgText(CFG)||'Sin controles.';
+  try{$('mde-rep-author').value=localStorage.getItem('mde-autor')||'';}catch(e){}
+  $('mde-rep-msg').textContent='';$('mde-rep-msg').className='msg';$('mde-rep-save').disabled=false;dlg.hidden=false;setTimeout(()=>$('mde-rep-text').focus(),30);}
+function close(){dlg.hidden=true;btn.focus();}
+btn.addEventListener('click',open);$('mde-rep-cancel').addEventListener('click',close);
+dlg.addEventListener('pointerdown',e=>{if(e.target===dlg)close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)close();});
+function saveLocal(r){try{const k='mde-reportes',a=JSON.parse(localStorage.getItem(k)||'[]');a.push(r);try{localStorage.setItem(k,JSON.stringify(a));}catch(e){r.img=null;a[a.length-1]=r;localStorage.setItem(k,JSON.stringify(a));}return true;}catch(e){return false;}}
+const inFrame=(()=>{try{return window.parent&&window.parent!==window;}catch(e){return true;}})();
+$('mde-rep-form').addEventListener('submit',e=>{e.preventDefault();const text=$('mde-rep-text').value.trim();if(!text){$('mde-rep-text').focus();return;}
+  const author=$('mde-rep-author').value.trim();try{localStorage.setItem('mde-autor',author);}catch(_){}
+  const r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),simId:SIM.id,simFile:SIM.file,simTitle:SIM.title||document.title,type:$('mde-rep-type').value,author,text,config:CFG,img:$('mde-rep-img').checked?shot():null,created:new Date().toISOString()};
+  $('mde-rep-save').disabled=true;const msg=$('mde-rep-msg');
+  const done=(t,warn)=>{msg.textContent=t;msg.className='msg'+(warn?' warn':'');$('mde-rep-text').value='';setTimeout(()=>{if(!warn)close();},warn?0:1400);$('mde-rep-save').disabled=false;};
+  if(inFrame){let acked=false;const on=ev=>{if(ev.source!==window.parent||!ev.data||ev.data.type!=='mde-report-ack'||ev.data.id!==r.id)return;acked=true;window.removeEventListener('message',on);
+      done(ev.data.where==='shared'?'Reporte guardado. Ya figura en el catálogo.':'Reporte guardado en este navegador. Figura en el catálogo y en el PDF.');};
+    window.addEventListener('message',on);window.parent.postMessage({type:'mde-report',report:r},'*');
+    setTimeout(()=>{if(acked)return;window.removeEventListener('message',on);saveLocal(r)?done('Guardado en este navegador. Abrí el simulador desde el catálogo para que el reporte llegue al PDF.',true):done('No se pudo guardar el reporte.',true);},4000);}
+  else{saveLocal(r)?done('Guardado en este navegador. Para que entre en el PDF, abrí los simuladores desde el catálogo.',true):done('No se pudo guardar: este navegador no permite guardar datos.',true);}
+});
+window.addEventListener('message',ev=>{if(inFrame&&ev.source===window.parent&&ev.data&&ev.data.type==='mde-open-report')open();});
+})();
+</script>
+</html>
